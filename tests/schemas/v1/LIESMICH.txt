@@ -1,0 +1,2 @@
+# Daten im Schema 1 (vor den Vorlieben: Schalter nur im Lebenslauf bzw. Anschreiben), für den Migrationstest.
+# Nicht ändern: Diese Dateien stehen für den alten Stand.

@@ -180,7 +180,7 @@ Er enthält Foto, Kontaktdaten, Zeugnisse und Bewerbungen: lokal lassen oder nur
 - `bewerbungen/` – versendete Bewerbungen
 - `anlagen/` – bereinigte Nachweise
 - `templates/` – eigene Templates
-- `einstellungen.yaml` – Standard-Template und Schemaversion
+- `einstellungen.yaml` – Standard-Template, Vorlieben (Schalter und freie Vorlieben) und Schemaversion
 """
 
 OFFEN_MD = """# Offene Punkte

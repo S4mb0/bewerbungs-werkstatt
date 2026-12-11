@@ -79,9 +79,120 @@ def migration_0_auf_1(daten: Path) -> list[str]:
     return erledigt
 
 
+SCHALTER_KOPF = re.compile(r"^schalter:[ \t]*(\{(?P<fluss>.*)\})?[ \t]*(#.*)?$")
+SCHALTER_KIND = re.compile(r"^(?P<einzug>[ \t]+)(?P<k>[a-z]+):[ \t]*(?P<v>[^#\s]+)")
+# Vorgabe der Schalter bis Schema 1 (ohne Vorlieben galten sie überall), als YAML-Text
+LEBENSLAUF_VORGABE = {"profil": "true", "foto": "true", "positionen": "zusammengefasst"}
+ANSCHREIBEN_VORGABE = {"unterschrift": "true"}
+
+
+def _schalter_block(zeilen: list[str]):
+    """(start, ende, werte, fluss) des Blocks 'schalter:' auf oberster Ebene, sonst None. werte als YAML-Text."""
+    for i, z in enumerate(zeilen):
+        m = SCHALTER_KOPF.match(z.rstrip("\r\n"))
+        if not m:
+            continue
+        if m.group("fluss") is not None:
+            werte = {}
+            for teil in m.group("fluss").split(","):
+                if ":" in teil:
+                    k, v = teil.split(":", 1)
+                    werte[k.strip()] = v.strip()
+            return i, i + 1, werte, True
+        j, werte = i + 1, {}
+        while j < len(zeilen) and (zeilen[j].strip() == "" or zeilen[j][0] in " \t"):
+            mk = SCHALTER_KIND.match(zeilen[j])
+            if mk:
+                werte[mk["k"]] = mk["v"]
+            j += 1
+        while j > i + 1 and zeilen[j - 1].strip() == "":
+            j -= 1   # Leerzeilen nach dem Block gehören nicht dazu
+        return i, j, werte, False
+    return None
+
+
+def _fluss(werte: dict[str, str]) -> str:
+    return "schalter: {" + ", ".join(f"{k}: {v}" for k, v in werte.items()) + "}\n"
+
+
+def ohne_vorgabe_schalter(pfad: Path, vorgabe: dict[str, str]) -> list[str]:
+    """Entfernt Schalter, die genau der Vorgabe entsprechen. Gibt die entfernten Schlüssel zurück."""
+    zeilen = pfad.read_text(encoding="utf-8").splitlines(keepends=True)
+    block = _schalter_block(zeilen)
+    if block is None:
+        return []
+    start, ende, werte, fluss = block
+    weg = [k for k, v in werte.items() if vorgabe.get(k) == v.lower()]
+    if not weg:
+        return []
+    rest = {k: v for k, v in werte.items() if k not in weg}
+    if not rest:
+        neu = []
+    elif fluss:
+        neu = [_fluss(rest)]
+    else:
+        neu = [zeilen[start]] + [z for z in zeilen[start + 1:ende]
+                                 if not ((m := SCHALTER_KIND.match(z)) and m["k"] in weg)]
+    zeilen[start:ende] = neu
+    pfad.write_text("".join(zeilen), encoding="utf-8")
+    return weg
+
+
+def mit_allen_schaltern(pfad: Path, vorgabe: dict[str, str], vor: str) -> list[str]:
+    """Trägt fehlende Schalter mit dem Vorgabewert ein (ohne Block: neuer Block vor der Zeile, die mit vor beginnt).
+    Gibt die eingetragenen Schlüssel zurück."""
+    zeilen = pfad.read_text(encoding="utf-8").splitlines(keepends=True)
+    block = _schalter_block(zeilen)
+    if block is None:
+        fehlt = dict(vorgabe)
+        neu = ["schalter:  # bei der Migration auf Schema 2 festgeschrieben\n"] + \
+              [f"  {k}: {v}\n" for k, v in fehlt.items()]
+        i = next((i for i, z in enumerate(zeilen) if z.startswith(vor)), len(zeilen))
+        if i == len(zeilen) and zeilen and not zeilen[-1].endswith("\n"):
+            zeilen[-1] += "\n"
+        zeilen[i:i] = neu
+    else:
+        start, ende, werte, fluss = block
+        fehlt = {k: v for k, v in vorgabe.items() if k not in werte}
+        if not fehlt:
+            return []
+        if fluss:
+            zeilen[start:ende] = [_fluss({**werte, **fehlt})]
+        else:
+            einzug = next((m["einzug"] for z in zeilen[start + 1:ende] if (m := SCHALTER_KIND.match(z))), "  ")
+            if not zeilen[ende - 1].endswith("\n"):
+                zeilen[ende - 1] += "\n"
+            zeilen[ende:ende] = [f"{einzug}{k}: {v}\n" for k, v in fehlt.items()]
+    pfad.write_text("".join(zeilen), encoding="utf-8")
+    return list(fehlt)
+
+
+def migration_1_auf_2(daten: Path) -> list[str]:
+    """Vorlieben: Schalter können jetzt in einstellungen.yaml stehen, ein Lebenslauf bzw. Anschreiben schlägt sie.
+
+    - Standardlebensläufe und -anschreiben verlieren Schalter, die nur die Vorgabe wiederholen. Sonst würde eine
+      Vorliebe (z. B. foto: false) dort nie greifen. Am Ergebnis ändert das nichts.
+    - Bewerbungen bekommen alle Schalter mit ihrem bisherigen Wert, damit spätere Vorlieben sie nicht verändern.
+    """
+    erledigt = []
+    for ordner in sorted(p for p in (daten / "standard").glob("*") if p.is_dir()):
+        for datei, vorgabe in (("lebenslauf.yaml", LEBENSLAUF_VORGABE), ("anschreiben.yaml", ANSCHREIBEN_VORGABE)):
+            pfad = ordner / datei
+            if pfad.exists() and (weg := ohne_vorgabe_schalter(pfad, vorgabe)):
+                erledigt.append(f"standard/{ordner.name}/{datei}: Vorgabe-Schalter entfernt ({', '.join(weg)})")
+    for ordner in sorted(p for p in (daten / "bewerbungen").glob("*") if p.is_dir()):
+        for datei, vorgabe, vor in (("lebenslauf.yaml", LEBENSLAUF_VORGABE, "berufserfahrung:"),
+                                    ("anschreiben.yaml", ANSCHREIBEN_VORGABE, "absaetze:")):
+            pfad = ordner / datei
+            if pfad.exists() and (dazu := mit_allen_schaltern(pfad, vorgabe, vor)):
+                erledigt.append(f"bewerbungen/{ordner.name}/{datei}: Schalter festgeschrieben ({', '.join(dazu)})")
+    return erledigt
+
+
 # Version N -> Funktion, die von N nach N+1 migriert
 MIGRATIONEN: dict[int, Callable[[Path], list[str]]] = {
     0: migration_0_auf_1,
+    1: migration_1_auf_2,
 }
 SCHEMAVERSION = len(MIGRATIONEN)
 

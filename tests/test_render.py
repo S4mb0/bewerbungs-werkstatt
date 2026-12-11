@@ -173,6 +173,88 @@ class KaputteDaten(unittest.TestCase):
         self.ersetze("stammdaten/skills.yaml", "skills:", "skills: [")
         self.erwarte_fehler("kein gültiges YAML")
 
+    # ---------------------------------------------------------------- Vorlieben (Schalter in den Einstellungen)
+
+    def vorlieben(self, text: str):
+        pfad = self.tmp / "einstellungen.yaml"
+        pfad.write_text(pfad.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+    def eigene_schalter(self, datei: str, schalter: str, vor: str = "berufserfahrung:"):
+        """Setzt im Lebenslauf bzw. Anschreiben einen eigenen Block schalter (das Beispiel hat keinen)."""
+        self.ersetze(f"lebenslauf/{datei}", f"\n{vor}", f"\nschalter: {{{schalter}}}\n{vor}")
+
+    def lade(self):
+        """Stammdaten, Gestaltung (mit den Einstellungen aus self.tmp) und den geprüften Lebenslauf."""
+        alt = render.DATEN
+        render.DATEN = self.tmp
+        try:
+            b = render.Befunde()
+            sd = render.lade_stammdaten(self.tmp / "stammdaten", b)
+            g = render.lade_gestaltung(b)
+            ll = render.pruefe_lebenslauf(sd, self.tmp / "lebenslauf", b, g)
+        finally:
+            render.DATEN = alt
+        self.assertEqual(b.fehler, [])
+        return sd, g, ll
+
+    def test_vorlieben_gueltig(self):
+        self.vorlieben("schalter:\n  profil: false\n  foto: false\n  positionen: einzeln\n  unterschrift: false\n"
+                       "vorlieben:\n  - höchstens 2 Projekte\n  - immer mit Anschreiben\n")
+        code, aus = self.pruefen()
+        self.assertEqual(code, 0, aus)
+
+    def test_vorlieben_unbekannter_schalter(self):
+        self.vorlieben("schalter:\n  hobbys: false\n")
+        self.erwarte_fehler("unbekanntes Feld 'hobbys'")
+
+    def test_profil_ausgeschaltet_in_einstellungen(self):
+        self.vorlieben("schalter:\n  profil: false\n")
+        sd, g, ll = self.lade()
+        self.assertIsNotNone(ll.get("profil"), "das Feld 'profil' bleibt im Lebenslauf stehen")
+        self.assertIsNone(render.baue_kontext(sd, ll, g)["profil"])
+        self.assertIsNotNone(render.baue_kontext(sd, ll)["profil"], "ohne Einstellungen gilt die Vorgabe: an")
+
+    def test_lebenslauf_schalter_schlaegt_einstellungen(self):
+        self.vorlieben("schalter:\n  profil: false\n  positionen: einzeln\n")
+        self.eigene_schalter("lebenslauf.yaml", "profil: true, positionen: zusammengefasst")
+        sd, g, ll = self.lade()
+        self.assertEqual(render.lebenslauf_schalter(ll, g),
+                         {"profil": True, "foto": True, "positionen": "zusammengefasst"})
+        self.assertIsNotNone(render.baue_kontext(sd, ll, g)["profil"])
+
+    def test_einstellungen_gelten_wo_der_lebenslauf_nichts_sagt(self):
+        self.vorlieben("schalter:\n  foto: false\n")
+        sd, g, ll = self.lade()
+        self.assertIsNone(render.baue_kontext(sd, ll, g)["foto"])
+        self.assertEqual(render.lebenslauf_schalter(ll, g)["positionen"], "zusammengefasst")
+
+    def test_fett_im_ausgeschalteten_profil_zaehlt_nicht(self):
+        # 'CI/CD' ist nur im Profiltext fett
+        self.setze_fett(self.FETT_BEISPIEL.replace('"CI/CD", ', ""))
+        self.erwarte_fehler("'CI/CD' ist fett (profil-devops), steht aber nicht in 'fett'")
+        self.vorlieben("schalter:\n  profil: false\n")
+        code, aus = self.pruefen()
+        self.assertEqual(code, 0, aus)
+
+    def test_fett_nur_im_ausgeschalteten_profil_ist_nicht_belegt(self):
+        self.setze_fett(self.FETT_BEISPIEL)
+        self.eigene_schalter("lebenslauf.yaml", "profil: false")
+        self.erwarte_fehler("'CI/CD' steht in 'fett', ist aber nirgends fett")
+
+    def test_unterschrift_aus_einstellungen(self):
+        self.vorlieben("schalter:\n  unterschrift: false\n")
+        sd, g, ll = self.lade()
+
+        def unterschrift(mit_einstellungen: bool):
+            ab = render.pruefe_anschreiben(sd, self.tmp / "lebenslauf", render.Befunde())
+            return render.baue_anschreiben_kontext(sd, ll, ab["anschreiben"], None, render.date(2030, 1, 1),
+                                                   g if mit_einstellungen else None)["unterschrift"]
+
+        self.assertIsNone(unterschrift(True))
+        self.assertTrue(unterschrift(False), "ohne Einstellungen gilt die Vorgabe: an")
+        self.eigene_schalter("anschreiben.yaml", "unterschrift: true", vor="absaetze:")
+        self.assertTrue(unterschrift(True), "das Anschreiben setzt unterschrift: true selbst und schlägt die Einstellung")
+
     # ---------------------------------------------------------------- Anschreiben
 
     BEWERBUNG = ('firma: Beispiel AG\nstelle: DevOps Engineer (m/w/d)\ndatum: "2026-03-05"\nschwerpunkt: devops\n'
@@ -319,10 +401,11 @@ class Rendern(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="render-test-") as tmp:
             ordner = Path(tmp) / "lebenslauf"
             shutil.copytree(BEISPIEL / "standard" / "devops", ordner, ignore=shutil.ignore_patterns("*.pdf", "*.html"))
+            yaml_pfad = ordner / "lebenslauf.yaml"
+            original = yaml_pfad.read_text(encoding="utf-8")
             for schalter in ("zusammengefasst", "einzeln"):
-                yaml_pfad = ordner / "lebenslauf.yaml"
-                yaml_pfad.write_text(yaml_pfad.read_text(encoding="utf-8")
-                                     .replace("positionen: zusammengefasst", f"positionen: {schalter}"),
+                yaml_pfad.write_text(original.replace("\nberufserfahrung:",
+                                                      f"\nschalter: {{positionen: {schalter}}}\nberufserfahrung:"),
                                      encoding="utf-8")
                 aus = io.StringIO()
                 with contextlib.redirect_stdout(aus):

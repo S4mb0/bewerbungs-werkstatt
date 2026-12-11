@@ -94,6 +94,30 @@ Welche Schwerpunkte es gibt, steht nur in `daten/stammdaten/profil.yaml`; jeder 
 
 Ein neuer Schwerpunkt entsteht nur **bewusst**: Der Nutzer bestätigt Name, Profiltext und Zuordnungen ausdrücklich, und der neue Standardlebenslauf wird von ihm freigegeben. Passt eine Stellenausschreibung zu keinem Schwerpunkt, gilt das als Anlass zu fragen.
 
+## Vorlieben
+
+Eine **Vorliebe** ist eine dauerhafte Wahl des Nutzers, wie seine Lebensläufe und Anschreiben aussehen oder entstehen. Vorlieben stehen in `daten/einstellungen.yaml`, damit sie in jedem neuen Gespräch gelten. Claudes Memory ist dafür nicht der Ort: Es liegt außerhalb von `daten/`, ist nicht versioniert und gilt nur auf einem Rechner.
+
+```yaml
+schalter:                # alle optional
+  profil: false          # Profiltext im Kopf (Vorgabe: true)
+  foto: false            # Foto (Vorgabe: true)
+  positionen: einzeln    # oder zusammengefasst (Vorgabe)
+  unterschrift: false    # Unterschrift im Anschreiben (Vorgabe: true)
+vorlieben:               # freie Vorlieben; render.py prüft sie nicht
+  - höchstens 2 Projekte
+  - immer mit Anschreiben
+```
+
+- **Rangfolge** je Schalter: `schalter` in `lebenslauf.yaml` bzw. `anschreiben.yaml` > `schalter` in den Einstellungen > Vorgabe. Ein Standardlebenslauf setzt einen Schalter deshalb nur, wenn sein Schwerpunkt bewusst von den Vorlieben abweicht. Beim Rendern steht die wirksame Wahl in der Zeile `SCHALTER`.
+- Ein ausgeschaltetes **Profil** bleibt als Feld `profil:` im Lebenslauf stehen. Es wird nur nicht gezeigt und zählt nicht für `fett`. Der Profiltext in `profil.yaml` bleibt Pflicht, denn das Anschreiben darf ihn zitieren.
+- **Freie Vorlieben** liest jeder Skill zu Beginn des Laufs und hält sich daran. Widerspricht eine diesen Regeln (etwa der Faktentreue) oder lässt sie sich nicht einhalten (etwa weil der Lebenslauf sonst zu lang wird), gelten die Regeln, und du sagst es dem Nutzer. Eine Vorliebe nur für einen Schwerpunkt nennt ihn im Satz („bei devops: …“).
+- **Erkennen**: Korrigiert der Nutzer etwas, das nicht an diese Stelle, Firma oder Anzeige gebunden ist (ein Abschnitt, ein Schalter, Umfang, Stil, ob es ein Anschreiben gibt), fragst du einmal: „Nur für diese Bewerbung oder ab jetzt immer?“ Inhaltliche Korrekturen zu einer Anzeige (dieses Projekt raus, jene Tätigkeit nach vorn) lösen die Frage nicht aus. Sagt der Nutzer von sich aus „immer“, „nie“ oder „ab jetzt“, fragst du nicht.
+- **Speichern** bei „immer“: in `daten/einstellungen.yaml`, als Schalter, wenn es einen gibt, sonst als kurzer Satz unter `vorlieben`. Nur wenn der Nutzer es ausdrücklich auf einen Schwerpunkt beschränkt („nur bei DevOps“), setzt du den Schalter stattdessen in `daten/standard/<schwerpunkt>/lebenslauf.yaml` bzw. `anschreiben.yaml`. Setzt ein Standard denselben Schalter anders, ist das eine bewusste Abweichung: Nenn sie und frag, ob sie bleibt. Diff zeigen, nach OK schreiben, `render.py --pruefen`. Ein laufender Entwurf übernimmt die Vorliebe sofort.
+- **Nachziehen**: Danach renderst du jeden Standardlebenslauf neu, für den die Änderung wirkt, also jeden ohne eigenen Schalter dafür (`python render.py daten/standard/<schwerpunkt>`; das rendert ein Standardanschreiben mit). Eine freie Vorliebe, die den Inhalt eines Standards ändern würde (z. B. weniger Projekte), setzt du dort erst nach OK um. Dann ein Commit im Daten-Repo: `Vorlieben: <was> (<alle Schwerpunkte | schwerpunkt>)`, mit den neu gerenderten Standards.
+- **Bewerbungen** frieren bei der Freigabe ihre wirksamen Schalter ein (`lebenslauf-anpassen`, Schritt 8). Spätere Vorlieben verändern sie nicht.
+- Vorlieben ansehen, ändern oder entfernen, ohne dass ein Lebenslauf entsteht, geht über `stammdaten-pflegen`. Es gelten dieselben Schritte.
+
 ## Umgebung
 
 `render.py` braucht die lokale `.venv/` im Repo-Wurzelordner (gitignoriert). Gibt es sie, startet sich `render.py` selbst darin neu: Der Aufruf ist immer `python render.py …`, unter macOS/Linux `python3 render.py …`. Wo ein Skill Python direkt mit den Paketen braucht, nimmt er das Python der venv: `.venv/Scripts/python` unter Windows, `.venv/bin/python` unter macOS/Linux.
