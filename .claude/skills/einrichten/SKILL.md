@@ -58,6 +58,8 @@ Liegt ein Foto vor:
 
    Ist etwas davon nicht erfüllt, sag es und schlag vor, ein anderes zu nehmen. Bearbeite das Bild nicht selbst.
 
+Soll kein Foto in den Lebenslauf, ist das eine **Vorliebe** (`regeln.md`, „Vorlieben“): `schalter: {foto: false}` in `daten/einstellungen.yaml`, im selben Commit.
+
 `daten/stammdaten/person.yaml` schreiben (Schema in `regeln.md`; ID: Kurzform des Namens, z. B. `lena-beispiel`), Diff zeigen, nach OK committen: `Stammdaten: Person angelegt`.
 
 ## 3. Import
@@ -138,6 +140,7 @@ Für jeden Schwerpunkt `daten/standard/<schwerpunkt>/lebenslauf.yaml`, Aufbau wi
 
 - jede Aussage mit `quelle`, Umformuliertes mit `umformuliert: true`
 - `untertitel`: Berufsbezeichnung des Schwerpunkts, nur was die Stammdaten decken
+- kein Feld `schalter`: Was für alle Lebensläufe gelten soll („ohne Profil“, „Positionen einzeln“), ist eine Vorliebe in `daten/einstellungen.yaml`. Dafür gilt beim Freigeben dieselbe Rückfrage „nur hier oder immer?“ wie überall (`regeln.md`, „Vorlieben“)
 - Berufserfahrung neueste zuerst, die stärksten Tätigkeiten für den Schwerpunkt nach vorn
 - `python render.py daten/standard/<schwerpunkt>`: höchstens 2 Seiten, Ziel 1, ohne Füllwarnung und ohne `WARNUNG  Spalte …`. Kürzen wie in `lebenslauf-anpassen`, Schritt 4.
 - PDF mit dem Read-Tool ansehen, dann dem Nutzer zeigen, mit einem Satz zur Auswahl

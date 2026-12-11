@@ -53,7 +53,7 @@ Eine konkrete Auswahl und Formulierung aus den Stammdaten, dargestellt im Templa
 _Avoid_: CV, Resume
 
 **Standardlebenslauf**:
-Ein vom Nutzer freigegebener Lebenslauf für einen Schwerpunkt, ohne Bezug zu einer bestimmten Stellenausschreibung; Ausgangspunkt jeder Anpassung.
+Ein vom Nutzer freigegebener Lebenslauf für einen Schwerpunkt, ohne Bezug zu einer bestimmten Stellenausschreibung; Ausgangspunkt jeder Anpassung. Was für alle Schwerpunkte gelten soll, steht nicht in ihm, sondern als Vorliebe in den Einstellungen.
 _Avoid_: Basis-CV, Default
 
 **Lücke**:
@@ -73,8 +73,12 @@ Die Struktur, auf der ein Template aufbaut (z. B. einspaltig, zwei Spalten mit S
 _Avoid_: Layout, Basis-Template
 
 **Einstellungen**:
-Die persönlichen Vorgaben in `daten/einstellungen.yaml`, u. a. das Standard-Template.
+Die persönlichen Vorgaben in `daten/einstellungen.yaml`: das Standard-Template und die Vorlieben.
 _Avoid_: Konfiguration, Config
+
+**Vorliebe**:
+Eine dauerhafte Wahl des Nutzers, wie seine Lebensläufe und Anschreiben aussehen oder entstehen: ein Schalter (Profil, Foto, Positionen, Unterschrift) oder ein freier Satz („höchstens 2 Projekte“). Steht in den Einstellungen und gilt für alle Schwerpunkte; ein Standardlebenslauf kann für seinen Schwerpunkt bewusst abweichen.
+_Avoid_: Präferenz, Memory, Setting
 
 **Daten-Repo**:
 Der Ordner `daten/` mit allen persönlichen Daten als eigenes Git-Repo, lokal oder mit privatem Remote; getrennt vom System.
@@ -83,7 +87,6 @@ _Avoid_: Datenbank, Profil-Repo
 **Kategorie**:
 Die Gruppe, unter der ein Skill bei „Kenntnisse“ erscheint (z. B. Programmiersprachen); jeder Nutzer legt seine eigenen an, `gesprochene-sprache` und `arbeitsweise` haben eine feste Bedeutung.
 _Avoid_: Bereich, Rubrik
-_Avoid_: Konfiguration, Config
 
 **Entwurf**:
 Ein angepasster Lebenslauf, den der Nutzer noch nicht freigegeben hat; wird erst mit der Freigabe zur Bewerbung.

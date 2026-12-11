@@ -11,8 +11,8 @@
 #   - ohne text: der freigegebene Text der einzigen Quelle (z. B. ein Baustein)
 #   - umformuliert: true, wenn der Text von den freigegebenen Texten seiner Quellen abweicht
 #   Ein hauptteil braucht immer Quellen. Fett gibt es im Anschreiben nicht.
-schalter:
-  unterschrift: true
+#
+# Schalter (optional): schalter: {unterschrift: true|false}, sonst gilt die Vorliebe aus einstellungen.yaml (Vorgabe: an).
 absaetze:
   - art: einstieg
     quellen: [baust-einstieg-betrieb]

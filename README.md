@@ -77,13 +77,13 @@ Er speichert den Anzeigentext und wählt den passenden Schwerpunkt. In einer Nac
 
 Danach fragt er, ob ein **Anschreiben** dazukommen soll. Es startet vom Standardanschreiben deines Schwerpunkts, erzählt die stärksten Treffer und fragt dich einmal, was dich an der Stelle reizt: Gründe erfindet er nicht. Das Anschreiben hat eine Seite, im selben Template wie der Lebenslauf.
 
-Du korrigierst im Chat. Bei der Freigabe legt er die Bewerbung unter `daten/bewerbungen/` ab und fragt, ob gelungene Formulierungen in die Stammdaten übernommen werden sollen. Ziel: höchstens 15 Minuten von der Anzeige bis zur Freigabe, mit Anschreiben 25.
+Du korrigierst im Chat. Betrifft eine Korrektur nicht nur diese Stelle („ohne Profil“, „kein Foto“), fragt er, ob sie ab jetzt immer gelten soll, und merkt sie sich dann als **Vorliebe** in `daten/einstellungen.yaml`, auch für alle künftigen Gespräche. Bei der Freigabe legt er die Bewerbung unter `daten/bewerbungen/` ab und fragt, ob gelungene Formulierungen in die Stammdaten übernommen werden sollen. Ziel: höchstens 15 Minuten von der Anzeige bis zur Freigabe, mit Anschreiben 25.
 
 ### `stammdaten-pflegen`: Neues erfassen
 
-> Ich habe letzte Woche die Weiterbildung zur Praxisanleiterin abgeschlossen. · Bei Klinikum X habe ich auch die Dienstplanung gemacht. · Der Eintrag zu Y ist veraltet.
+> Ich habe letzte Woche die Weiterbildung zur Praxisanleiterin abgeschlossen. · Bei Klinikum X habe ich auch die Dienstplanung gemacht. · Der Eintrag zu Y ist veraltet. · Nie ein Foto im Lebenslauf. · Welche Vorlieben habe ich?
 
-Du erzählst frei, er ordnet zu und fragt nur nach, was für Faktentreue und Pflichtfelder fehlt. Er zeigt dir die Änderung und schreibt sie erst nach deinem OK. Bei Bedarf legt er auch einen neuen Schwerpunkt an.
+Du erzählst frei, er ordnet zu und fragt nur nach, was für Faktentreue und Pflichtfelder fehlt. Er zeigt dir die Änderung und schreibt sie erst nach deinem OK. Bei Bedarf legt er auch einen neuen Schwerpunkt an. Deine **Vorlieben** (z. B. ohne Profil, Positionen einzeln, höchstens 2 Projekte) zeigt und ändert er ebenfalls.
 
 ### `template-pflegen`: das Aussehen
 
@@ -108,7 +108,7 @@ bewerbungs-werkstatt/            ← dieses Repo (öffentlich, das System)
     ├── bewerbungen/             versendete Bewerbungen mit Anzeigentext
     ├── anlagen/                 bereinigte Nachweise
     ├── templates/               eigene Templates
-    └── einstellungen.yaml       Standard-Template, Schemaversion
+    └── einstellungen.yaml       Standard-Template, Vorlieben, Schemaversion
 ```
 
 Alle Daten sind Textdateien (YAML). Du kannst sie auch von Hand bearbeiten; `python render.py --pruefen` sagt dir danach, ob alles stimmt.

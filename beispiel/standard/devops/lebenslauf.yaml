@@ -5,13 +5,14 @@
 #   - ohne text: Kernaussage aus den Stammdaten
 #   - text ohne umformuliert: muss Kernaussage oder freigegebene Formulierung sein
 #   - umformuliert: true: eigener Text, nur mit Fakten aus der Quelle
+#
+# Schalter (optional): schalter: {profil: true|false, foto: true|false, positionen: zusammengefasst|einzeln}
+#   Je Schalter gilt: hier > Vorlieben in einstellungen.yaml > Vorgabe (alles an, zusammengefasst).
+#   Ein Standardlebenslauf setzt einen Schalter nur, wenn sein Schwerpunkt bewusst von den Vorlieben abweicht.
 schwerpunkt: devops
 untertitel: DevOps Engineer · Cloud & Infrastruktur · Softwareentwicklung
 profil:
   quelle: profil-devops
-schalter:
-  foto: true
-  positionen: zusammengefasst      # oder: einzeln
 berufserfahrung:
   - arbeitgeber: beispiel-technik
     taetigkeiten:

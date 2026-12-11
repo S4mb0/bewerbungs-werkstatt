@@ -28,6 +28,10 @@ Das Aussehen bestimmt ein Template (<name>.yaml = Grundlayout + Parameter, mitge
 eigene in daten/templates/). Welches: Feld `template` in lebenslauf.yaml, sonst `template` in
 daten/einstellungen.yaml, sonst „klassisch“. --pruefen prüft auch alle Templates, Grundlayouts und Schriften.
 
+Schalter (profil, foto, positionen; im Anschreiben unterschrift) gelten pro Schalter in dieser Rangfolge:
+`schalter` in lebenslauf.yaml bzw. anschreiben.yaml > `schalter` in daten/einstellungen.yaml (Vorlieben) > Vorgabe
+(alles an, Positionen zusammengefasst). Beim Rendern steht die wirksame Wahl in der Zeile SCHALTER.
+
 Exit-Codes: 0 = in Ordnung, 1 = Prüfung fehlgeschlagen, 2 = PDF-Erzeugung oder PDF-Prüfung fehlgeschlagen.
 """
 
@@ -191,6 +195,7 @@ LEBENSLAUF = {
     "schwerpunkt": ("id", True), "template": ("id", False),
     "untertitel": ("str", False), "profil": (AUSSAGE, False),
     "schalter": (("objekt", {
+        "profil": ("bool", False),   # false: Profil ausblenden, das Feld 'profil' bleibt stehen
         "foto": ("bool", False),
         "positionen": (("enum", {"zusammengefasst", "einzeln"}), False),
     }), False),
@@ -255,7 +260,18 @@ SCHRIFT_SCHEMA = {
 EINSTELLUNGEN_SCHEMA = {
     "schemaversion": ("zahl", False), "template": ("id", False),
     "anschreiben": (("enum", {"nein"}), False),   # nein: einrichten fragt nicht mehr nach Anschreiben
+    # Vorlieben: Schalter für alle Lebensläufe und Anschreiben (ein Lebenslauf bzw. Anschreiben kann abweichen) …
+    "schalter": (("objekt", {
+        "profil": ("bool", False), "foto": ("bool", False),
+        "positionen": (("enum", {"zusammengefasst", "einzeln"}), False),
+        "unterschrift": ("bool", False),
+    }), False),
+    # … und freie Vorlieben, die die Skills beachten; render.py prüft sie nicht
+    "vorlieben": ("strliste", False),
 }
+# Gilt, wenn weder Lebenslauf bzw. Anschreiben noch Einstellungen einen Schalter setzen
+SCHALTER_VORGABE = {"profil": True, "foto": True, "positionen": "zusammengefasst"}
+ANSCHREIBEN_SCHALTER_VORGABE = {"unterschrift": True}
 FARB_MUSTER = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -594,13 +610,15 @@ def belegte_skills(sd: Stammdaten) -> set[str]:
 # --------------------------------------------------------------------------- Templates
 
 class Gestaltung:
-    """Geladene Templates, Grundlayouts und Schriften sowie das Standard-Template aus den Einstellungen."""
+    """Geladene Templates, Grundlayouts und Schriften sowie aus den Einstellungen das Standard-Template und die
+    Schalter (Vorlieben)."""
 
     def __init__(self) -> None:
         self.templates: dict[str, dict] = {}
         self.grundlayouts: dict[str, dict] = {}
         self.schriften: dict[str, dict] = {}
         self.standard = STANDARD_TEMPLATE
+        self.schalter: dict = {}
 
 
 def lade_gestaltung(b: Befunde) -> Gestaltung:
@@ -657,6 +675,8 @@ def lade_gestaltung(b: Befunde) -> Gestaltung:
             pruefe_schema(e, EINSTELLUNGEN_SCHEMA, rel(einstellungen), b)
             if isinstance(e, dict) and e.get("template"):
                 g.standard = e["template"]
+            if isinstance(e, dict) and isinstance(e.get("schalter"), dict):
+                g.schalter = e["schalter"]
     pruefe_template_name(g, g.standard, f"{rel(einstellungen)}.template", b)
     return g
 
@@ -707,6 +727,26 @@ def pruefe_template_name(g: Gestaltung, name, ort: str, b: Befunde) -> None:
 def template_fuer(g: Gestaltung, ll: dict) -> str:
     """Reihenfolge: Feld im Lebenslauf (Entwurf übernimmt es vom Standardlebenslauf) > Einstellungen > klassisch."""
     return ll.get("template") or g.standard
+
+
+def wirksame_schalter(eigene, einstellungen, vorgabe: dict) -> dict:
+    """Pro Schalter: Lebenslauf bzw. Anschreiben > Einstellungen (Vorlieben) > Vorgabe."""
+    eigene = eigene if isinstance(eigene, dict) else {}
+    einstellungen = einstellungen if isinstance(einstellungen, dict) else {}
+    return {k: next((q[k] for q in (eigene, einstellungen) if q.get(k) is not None), v) for k, v in vorgabe.items()}
+
+
+def lebenslauf_schalter(ll: dict, g: Gestaltung | None) -> dict:
+    return wirksame_schalter(ll.get("schalter"), g.schalter if g else None, SCHALTER_VORGABE)
+
+
+def anschreiben_schalter(an: dict, g: Gestaltung | None) -> dict:
+    return wirksame_schalter(an.get("schalter"), g.schalter if g else None, ANSCHREIBEN_SCHALTER_VORGABE)
+
+
+def schalter_zeile(schalter: dict) -> str:
+    """Zum Beispiel: profil: false, foto: true, positionen: zusammengefasst (so, wie es in YAML stünde)."""
+    return ", ".join(f"{k}: {str(v).lower() if isinstance(v, bool) else v}" for k, v in schalter.items())
 
 
 def aufhellen(farbe: str, anteil: float) -> str:
@@ -853,19 +893,20 @@ def pruefe_lebenslauf(sd: Stammdaten, ordner: Path, b: Befunde, g: Gestaltung | 
         if pruefe_aussage(sd, p, "projekt", o, b, freigegebene_texte):
             einmal(p["quelle"], o)
 
-    schalter = ll.get("schalter") or {}
-    if schalter.get("foto", True) and not sd.person.get("foto"):
+    schalter = lebenslauf_schalter(ll, g)
+    if schalter["foto"] and not sd.person.get("foto"):
         b.warnung(ort, "Foto ist eingeschaltet, aber person.yaml hat kein 'foto'")
-    pruefe_fett(sd, ll, ort, b)
+    pruefe_fett(sd, ll, ort, b, mit_profil=schalter["profil"])
     return ll
 
 
-def pruefe_fett(sd: Stammdaten, ll: dict, ort: str, b: Befunde) -> None:
+def pruefe_fett(sd: Stammdaten, ll: dict, ort: str, b: Befunde, mit_profil: bool = True) -> None:
     """Gleicht das Fett in Profil, Tätigkeiten und Projekten mit der Liste 'fett' ab (Treffer der Stellenausschreibung).
 
     Fehler: ein Begriff der Liste ist nirgends fett, oder etwas ist fett, das nicht in der Liste steht.
     Warnung: ein Begriff ist innerhalb eines Bereichs (Profil, Berufserfahrung, Projekte) mehrmals fett.
-    Ohne Feld 'fett' (Standardlebensläufe, ältere Bewerbungen) wird nichts geprüft.
+    Ohne Feld 'fett' (Standardlebensläufe, ältere Bewerbungen) wird nichts geprüft. Ein ausgeschaltetes Profil
+    (mit_profil=False) zählt nicht: Was dort fett ist, sieht niemand.
     """
     liste = ll.get("fett")
     if not isinstance(liste, list):
@@ -885,7 +926,7 @@ def pruefe_fett(sd: Stammdaten, ll: dict, ort: str, b: Befunde) -> None:
 
     taetigkeiten = [t for e in ll.get("berufserfahrung") or [] if isinstance(e, dict)
                     for t in e.get("taetigkeiten") or []]
-    bereiche = {"im Profil": [ll.get("profil")], "in der Berufserfahrung": taetigkeiten,
+    bereiche = {"im Profil": [ll.get("profil")] if mit_profil else [], "in der Berufserfahrung": taetigkeiten,
                 "in den Projekten": list(ll.get("projekte") or [])}
     gefunden: set[str] = set()
     for bereich, aussagen in bereiche.items():
@@ -1037,8 +1078,10 @@ def datum_lang(tag: date) -> str:
     return f"{tag.day}. {MONATSNAMEN[tag.month - 1]} {tag.year}"
 
 
-def baue_anschreiben_kontext(sd: Stammdaten, ll: dict, an: dict, bew: dict | None, heute: date) -> dict:
-    """Aufbereitete Daten für ein Anschreiben-Gegenstück. Ohne bewerbung.yaml stehen Platzhalter darin."""
+def baue_anschreiben_kontext(sd: Stammdaten, ll: dict, an: dict, bew: dict | None, heute: date,
+                             g: Gestaltung | None = None) -> dict:
+    """Aufbereitete Daten für ein Anschreiben-Gegenstück. Ohne bewerbung.yaml stehen Platzhalter darin.
+    g liefert die Schalter aus den Einstellungen; ohne g gelten nur die des Anschreibens."""
     p = sd.person
     ort_zeile = " ".join(str(x) for x in (p.get("plz"), p["wohnort"]) if x)
     adresse = [p["strasse"], ort_zeile] if p.get("strasse") else [ort_zeile]
@@ -1057,9 +1100,8 @@ def baue_anschreiben_kontext(sd: Stammdaten, ll: dict, an: dict, bew: dict | Non
     if not anrede.rstrip().endswith(","):
         anrede = anrede.rstrip() + ","
 
-    schalter = an.get("schalter") or {}
     unterschrift = None
-    if schalter.get("unterschrift", True) and p.get("unterschrift"):
+    if anschreiben_schalter(an, g)["unterschrift"] and p.get("unterschrift"):
         unterschrift = (sd.ordner / p["unterschrift"]).resolve().as_uri()
 
     return {
@@ -1102,10 +1144,12 @@ def aussage_text(sd: Stammdaten, a: dict) -> dict:
     return {"quelle": a["quelle"], "text": text, "umformuliert": bool(a.get("umformuliert"))}
 
 
-def baue_kontext(sd: Stammdaten, ll: dict) -> dict:
+def baue_kontext(sd: Stammdaten, ll: dict, g: Gestaltung | None = None) -> dict:
+    """Aufbereitete Daten für den Lebenslauf. g liefert die Schalter aus den Einstellungen; ohne g gelten nur die
+    des Lebenslaufs."""
     p = sd.person
-    schalter = ll.get("schalter") or {}
-    einzeln = schalter.get("positionen") == "einzeln"
+    schalter = lebenslauf_schalter(ll, g)
+    einzeln = schalter["positionen"] == "einzeln"
 
     berufserfahrung = []
     for eintrag in ll.get("berufserfahrung") or []:
@@ -1161,14 +1205,14 @@ def baue_kontext(sd: Stammdaten, ll: dict) -> dict:
                          "zeitraum": zeitraum(proj.get("von"), proj.get("bis"))})
 
     foto = None
-    if schalter.get("foto", True) and p.get("foto"):
+    if schalter["foto"] and p.get("foto"):
         foto = (sd.ordner / p["foto"]).resolve().as_uri()
 
     kontakt = [x for x in (p.get("wohnort"), p.get("telefon"), p.get("email")) if x] + list(p.get("web") or [])
     return {
         "person": {"name": p["name"], "kontakt": kontakt},
         "untertitel": ll.get("untertitel"),
-        "profil": aussage_text(sd, ll["profil"]) if ll.get("profil") else None,
+        "profil": aussage_text(sd, ll["profil"]) if ll.get("profil") and schalter["profil"] else None,
         "foto": foto,
         "berufserfahrung": berufserfahrung,
         "abschluesse": abschluesse,
@@ -1411,7 +1455,8 @@ def rendere_lebenslauf(sd: Stammdaten, g: Gestaltung, ll: dict, template: str, z
     """Rendert ll mit dem Template nach ziel/lebenslauf.pdf und prüft das PDF. False bei Fehlern."""
     grundlayout, stil = baue_stil(g, template)
     print(f"TEMPLATE {template} (Grundlayout {grundlayout})")
-    html = rendere_html(baue_kontext(sd, ll), grundlayout, stil)
+    print(f"SCHALTER {schalter_zeile(lebenslauf_schalter(ll, g))}")
+    html = rendere_html(baue_kontext(sd, ll, g), grundlayout, stil)
     if mit_html:
         (ziel / "lebenslauf.html").write_text(html, encoding="utf-8")
     pdf = ziel / "lebenslauf.pdf"
@@ -1426,7 +1471,8 @@ def rendere_anschreiben(sd: Stammdaten, g: Gestaltung, ll: dict, ab: dict, templ
     """Rendert das Anschreiben (Ergebnis von pruefe_anschreiben) nach ziel/anschreiben.pdf: genau 1 Seite."""
     grundlayout, stil = baue_stil(g, template)
     print(f"ANSCHREIBEN {template} (Grundlayout {grundlayout})")
-    kontext = baue_anschreiben_kontext(sd, ll, ab["anschreiben"], ab["bewerbung"], date.today())
+    print(f"SCHALTER {schalter_zeile(anschreiben_schalter(ab['anschreiben'], g))}")
+    kontext = baue_anschreiben_kontext(sd, ll, ab["anschreiben"], ab["bewerbung"], date.today(), g)
     html = rendere_html(kontext, grundlayout, stil, anschreiben=True)
     if mit_html:
         (ziel / "anschreiben.html").write_text(html, encoding="utf-8")

@@ -56,6 +56,49 @@ class Migrationen(unittest.TestCase):
                 code, aus = still(render.main, ["--daten", str(daten), "--pruefen"])
                 self.assertEqual(code, 0, aus)
 
+    def test_migration_1_auf_2_schalter(self):
+        daten = self.tmp / "daten"
+        shutil.copytree(SCHEMAS / "v1", daten)
+        (daten / "standard" / "devops" / "anschreiben.yaml").write_text(
+            "schalter: {unterschrift: true}\nabsaetze: []\n", encoding="utf-8")   # Flussform, nur Vorgabe
+        _, aus = still(migrationen.migriere, daten)
+        lies = lambda pfad: (daten / pfad).read_text(encoding="utf-8")  # noqa: E731
+
+        # Standard: Schalter, die nur die Vorgabe wiederholen, fallen weg (samt leerem Block)
+        standard = lies("standard/devops/lebenslauf.yaml")
+        self.assertNotIn("schalter:", standard)
+        self.assertIn("profil:\n  quelle: profil-devops\nberufserfahrung:", standard)
+        self.assertNotIn("schalter", lies("standard/devops/anschreiben.yaml"))
+        self.assertIn("Vorgabe-Schalter entfernt (foto, positionen)", aus)
+
+        # Bewerbung ohne Schalter: alle festgeschrieben, vor berufserfahrung bzw. absaetze
+        b1 = "bewerbungen/2026-03-05_beispiel_devops-engineer"
+        self.assertIn("schalter:  # bei der Migration auf Schema 2 festgeschrieben\n  profil: true\n  foto: true\n"
+                      "  positionen: zusammengefasst\nberufserfahrung:", lies(f"{b1}/lebenslauf.yaml"))
+        self.assertIn("  unterschrift: true\nabsaetze:", lies(f"{b1}/anschreiben.yaml"))
+
+        # Bewerbung mit eigenem Schalter in Flussform: der bleibt, die übrigen kommen dazu
+        b2 = "bewerbungen/2026-04-01_muster_cloud-engineer"
+        self.assertIn("schalter: {positionen: einzeln, profil: true, foto: true}\n", lies(f"{b2}/lebenslauf.yaml"))
+
+        # Ergebnis gültig, zweiter Lauf ändert nichts
+        code, aus = still(render.main, ["--daten", str(daten), "--pruefen",
+                                        str(daten / b1), str(daten / b2), str(daten / "standard" / "devops")])
+        self.assertEqual(code, 0, aus)
+        vorher = {p: p.read_text(encoding="utf-8") for p in daten.rglob("*.yaml")}
+        self.assertEqual(migrationen.migration_1_auf_2(daten), [])
+        self.assertEqual({p: p.read_text(encoding="utf-8") for p in daten.rglob("*.yaml")}, vorher)
+
+    def test_migration_1_auf_2_behaelt_abweichungen(self):
+        daten = self.tmp / "daten"
+        shutil.copytree(SCHEMAS / "v1", daten)
+        pfad = daten / "standard" / "devops" / "lebenslauf.yaml"
+        pfad.write_text(pfad.read_text(encoding="utf-8").replace("  foto: true\n", "  foto: false  # ohne Foto\n"),
+                        encoding="utf-8")
+        still(migrationen.migriere, daten)
+        text = pfad.read_text(encoding="utf-8")
+        self.assertIn("schalter:\n  foto: false  # ohne Foto\nberufserfahrung:", text)
+
     def test_beispiel_ist_aktuell(self):
         self.assertEqual(migrationen.lies_version(REPO / "beispiel"), migrationen.SCHEMAVERSION)
 
