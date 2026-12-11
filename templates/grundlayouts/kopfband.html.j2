@@ -13,12 +13,13 @@
   @page :first { margin-top: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
-  body { font-family: {{ stil.schrift.stack | safe }}; color: #222; font-size: 9.2pt; line-height: 1.28; }
+  body { font-family: {{ stil.schrift.stack | safe }}; color: #222; font-size: 9.2pt; line-height: {{ stil.zeilenabstand }};
+         --luft: {{ stil.luft }}; }  {#- Luft: Faktor für die Blockabstände, render.py setzt ihn beim Auffüllen #}
   @media screen {
     body { background: #e9ecef; }
     .page { width: 210mm; min-height: 297mm; margin: 8mm auto; padding: 0 0 9mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
   }
-  p { margin: 0; } ul { margin: 1mm 0 0; padding-left: 4.5mm; } li { margin: .2mm 0; break-inside: avoid; }
+  p { margin: 0; } ul { margin: calc(1mm * var(--luft)) 0 0; padding-left: 4.5mm; } li { margin: calc(.2mm * var(--luft)) 0; break-inside: avoid; }
   .muted { color: #5a5a5a; }
 
   .page { --acc: {{ stil.farbe }}; --line: {{ stil.linienfarbe }}; }
@@ -38,17 +39,17 @@
   .photo { width: 34mm; height: 34mm; border-radius: 50%; object-position: 50% 15%; }
   {%- endif %}
   .inhalt { padding: 0 12mm; }
-  .profil { margin-top: 3mm; }
-  h2 { font-size: 10.5pt; color: var(--acc); text-transform: uppercase; letter-spacing: 1px; margin: 3mm 0 1.6mm; padding-bottom: .8mm; border-bottom: 1px solid var(--line); break-after: avoid; }
+  .profil { margin-top: calc(3mm * var(--luft)); }
+  h2 { font-size: 10.5pt; color: var(--acc); text-transform: uppercase; letter-spacing: 1px; margin: calc(3mm * var(--luft)) 0 calc(1.6mm * var(--luft)); padding-bottom: .8mm; border-bottom: 1px solid var(--line); break-after: avoid; }
   {%- if stil.ueberschriften == "balken" %}
   h2 { border-bottom: none; border-left: 2.5pt solid var(--acc); padding: .3mm 0 .3mm 2mm; }
   {%- elif stil.ueberschriften == "fett" %}
   h2 { border-bottom: none; padding-bottom: 0; }
   {%- endif %}
-  .entry { margin-bottom: 1.6mm; break-inside: avoid; }
+  .entry { margin-bottom: calc(1.6mm * var(--luft)); break-inside: avoid; }
   .head { display: flex; justify-content: space-between; gap: 4mm; }
   .title { font-weight: 600; } .date { color: #5a5a5a; white-space: nowrap; } .org { color: #5a5a5a; font-style: italic; }
-  dl { display: grid; grid-template-columns: max-content 1fr; row-gap: .8mm; column-gap: 4mm; margin: 0; }
+  dl { display: grid; grid-template-columns: max-content 1fr; row-gap: calc(.8mm * var(--luft)); column-gap: 4mm; margin: 0; }
   dt { font-weight: 600; } dd { margin: 0; }
 </style>
 </head>

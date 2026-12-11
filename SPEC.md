@@ -65,7 +65,7 @@ Feste Regeln:
 
 - HTML/CSS, das PDF erzeugt headless Chrome (oder Edge/Chromium) mit `--print-to-pdf`.
 - Das Aussehen bestimmt ein **Template** (Abschnitt 7). Mitgeliefert sind `klassisch`, `zwei-spalten` und `kopfband`.
-- Grundlayout `klassisch`: einspaltig. Abschnitte: Kopf mit Foto und dem Profiltext daneben (ohne eigene Überschrift), Berufserfahrung, Ausbildung & Zertifizierung, Kenntnisse, Projekte. Kompakt gesetzt: Schrift 9,2 pt, Zeilenhöhe 1,28, Ränder 11/12/9 mm.
+- Grundlayout `klassisch`: einspaltig. Abschnitte: Kopf mit Foto und dem Profiltext daneben (ohne eigene Überschrift), Berufserfahrung, Ausbildung & Zertifizierung, Kenntnisse, Projekte. Kompakt gesetzt: Schrift 9,2 pt, Zeilenhöhe 1,28, Ränder 11/12/9 mm. Bleibt Platz, bekommt der Lebenslauf Luft (Abschnitt 12).
 - **Untergrenzen für alle Grundlayouts**: Schrift 9 pt, Zeilenhöhe 1,25, Ränder 12 mm seitlich und 9 mm oben/unten. Ein farbiges Band am Blattrand (`kopfband`) zählt nicht als Rand, solange der Text darin denselben Abstand hält.
 - Positionen werden standardmäßig pro Arbeitgeber zusammengefasst, Profil und Foto standardmäßig gezeigt. Alle drei sind **Schalter**: als Vorliebe für alle Lebensläufe oder pro Lebenslauf umstellbar (Abschnitt 11).
 - Das Skill-Niveau erscheint nicht im PDF.
@@ -78,7 +78,8 @@ Feste Regeln:
 - PyYAML, Jinja2 und pypdf stehen in `requirements.txt` und werden in eine lokale `.venv/` installiert (gitignoriert). Gibt es die venv, startet sich `render.py` selbst darin neu; der Aufruf ist immer `python render.py …`.
 - `lebenslauf.yaml` enthält nur das Variable: Schwerpunkt, optional das Template, Untertitel, Profiltext, Schalter und die gewählten Einträge als `{quelle: <ID>, text, umformuliert}`. Das Feste liest `render.py` aus den Stammdaten.
 - `render.py <ordner>` erzeugt das PDF im selben Ordner, liegt dort ein `anschreiben.yaml`, auch das Anschreiben (`--nur-anschreiben`: nur dieses). `--pruefen` prüft Schema, IDs und Verweise sowie Templates, Grundlayouts, Schriften und `einstellungen.yaml`. `--vorschau <template>` rendert alle Standardlebensläufe mit einem Template nach `vorschau/`, ohne sie zu ändern. `--daten <ordner>` wählt einen anderen Daten-Ordner, z. B. `beispiel`.
-- **Schalter** (`profil`, `foto`, `positionen`, im Anschreiben `unterschrift`) gelten je Schalter in der Rangfolge Lebenslauf bzw. Anschreiben > `einstellungen.yaml` > Vorgabe. Die wirksame Wahl steht beim Rendern in der Zeile `SCHALTER`. Ein ausgeschaltetes Profil zählt nicht für die Fett-Prüfung.
+- **Schalter** (`profil`, `foto`, `positionen`, `ausfuellen`, im Anschreiben `unterschrift`) gelten je Schalter in der Rangfolge Lebenslauf bzw. Anschreiben > `einstellungen.yaml` > Vorgabe. Die wirksame Wahl steht beim Rendern in der Zeile `SCHALTER`. Ein ausgeschaltetes Profil zählt nicht für die Fett-Prüfung.
+- **Luft** (Abschnitt 12): Nach dem ersten Druck sucht `render.py` am echten PDF die größte Luft, bei der Seitenzahl und ein Rest frei bleiben, und meldet sie in der Zeile `LUFT`. Seitenzahl und Füllwarnung beurteilt es vor der Luft.
 - Die IDs stehen als unsichtbare `data-quelle`-Attribute im HTML. Das Skript bricht ab, wenn eine ID unbekannt ist oder eine Aussage keine Quelle hat.
 - Nach dem Rendern prüft pypdf die Seitenzahl und ob der Text extrahierbar ist (ATS). Bei Grundlayouts mit Spalten misst `render.py` im Browser die Höhe jeder Spalte: Hinweis, wenn eine Nebenspalte länger als die Hauptspalte ist, Warnung, wenn sie dadurch eine Seite mehr braucht.
 
@@ -131,7 +132,7 @@ Jedes Mal neu zusammengestellt, fiele jeder Lauf anders aus. Ein Standardlebensl
 
 ## 7. Templates
 
-- Ein **Template** ist ein **Grundlayout** plus Parameter: Akzentfarbe (Linien und Flächen werden daraus aufgehellt, die Linienfarbe ist überschreibbar), Schrift, Fotoform (eckig oder rund) und -position, Stil der Überschriften (Linie, Balken, fett) und Reihenfolge der Abschnitte. Es bestimmt das Aussehen der ganzen Bewerbungsunterlagen: Zu jedem Grundlayout gehört ein Anschreiben-Gegenstück (Abschnitt 10).
+- Ein **Template** ist ein **Grundlayout** plus Parameter: Akzentfarbe (Linien und Flächen werden daraus aufgehellt, die Linienfarbe ist überschreibbar), Schrift, Fotoform (eckig oder rund) und -position, Stil der Überschriften (Linie, Balken, fett), Reihenfolge der Abschnitte und optional der Zeilenabstand des Lebenslaufs (1,25–1,40). Es bestimmt das Aussehen der ganzen Bewerbungsunterlagen: Zu jedem Grundlayout gehört ein Anschreiben-Gegenstück (Abschnitt 10).
 - Mitgelieferte Templates liegen in `templates/` und werden von Updates überschrieben, eigene in `daten/templates/`. Ein Name kommt nur einmal vor.
 - Ein **Grundlayout** (`templates/grundlayouts/<name>.html.j2` + `.yaml`) legt die Struktur fest und welche Parameter möglich sind: erlaubte Fotopositionen, Spalten mit ihren Abschnitten, ob weißer Text auf der Akzentfarbe steht (dann Kontrast ≥ 4,5). Neue Grundlayouts kommen nur über Branch und PR dazu.
 - Mitgeliefert: `klassisch` (einspaltig, ATS-sicher), `zwei-spalten` (getönte Seitenleiste mit Foto, Kontakt, Kenntnissen und Sprachen; im HTML steht die Hauptspalte zuerst, damit ATS die Reihenfolge richtig lesen), `kopfband` (farbiges Band oben über die volle Breite). Später denkbar: `minimal`, `zeitleiste`.
@@ -145,6 +146,7 @@ Jedes Mal neu zusammengestellt, fiele jeder Lauf anders aus. Ein Standardlebensl
 - Der Nutzer klont das öffentliche System-Repo. `daten/` ist dort gitignoriert und wird beim Einrichten ein eigenes, lokales Git-Repo; ein privates Remote ist optional.
 - Updates holt ein `git pull` im System. Weil System und Daten getrennt sind, gibt es dabei keine Konflikte. Zu Beginn jedes Skills prüft Claude, ob es ein Update gibt (`einrichten.py --update-pruefen`, nur `git fetch`), und holt es nur nach Rückfrage.
 - `daten/einstellungen.yaml` trägt eine `schemaversion`. `render.py` bricht ab, wenn die Daten älter (→ migrieren) oder neuer (→ System aktualisieren) sind. Jede Änderung, die die Datenstruktur bricht, bringt eine Migration mit; neue optionale Felder brauchen keine.
+- Schema 3 (Luft): Bewerbungen bekommen `ausfuellen: false`, damit sie beim Neu-Rendern aussehen wie versendet. Standardlebensläufe bekommen die Luft; der Skill rendert sie nach der Migration neu und committet nach OK.
 - Schema 2 (Vorlieben): Standardlebensläufe und -anschreiben verlieren Schalter, die nur die Vorgabe wiederholen, sonst würde eine Vorliebe dort nie greifen. Bewerbungen bekommen alle Schalter mit ihrem bisherigen Wert festgeschrieben. Am Aussehen ändert sich dabei nichts.
 - Migrationen stehen in `migrationen.py` (nur Standardbibliothek, textbasiert, damit Kommentare bleiben). Für jede alte Version liegen Altdaten unter `tests/schemas/v<N>/`; ein Test migriert sie und prüft sie mit `render.py`. Fehlt eine Migration oder ihre Altdaten, schlägt er fehl.
 - `einrichten.py` läuft mit dem System-Python ohne Zusatzpakete: ohne Argument prüft es Python ≥ 3.10, git und einen Browser, legt `.venv` an und installiert die Pakete. Was auf Systemebene fehlt, installiert es nicht, sondern nennt den Befehl für Windows, macOS oder Linux. `--migrieren` sichert `daten/` (Commit im Daten-Repo, sonst Kopie `daten-sicherung-<zeit>/`), migriert und prüft. `--aktualisieren` holt das System per `git pull --ff-only` (nur, wenn im System nichts geändert ist), aktualisiert die Pakete und migriert.
@@ -176,7 +178,7 @@ Jedes Mal neu zusammengestellt, fiele jeder Lauf anders aus. Ein Standardlebensl
 Anlass: Ein Nutzer hatte gesagt, sein Lebenslauf solle kein Profil haben. Der Entwurf wurde angepasst, im nächsten Gespräch war das Profil wieder da. Jeder Entwurf startet vom Standardlebenslauf, und der Wunsch stand nur im Entwurf.
 
 - Eine **Vorliebe** ist eine dauerhafte Wahl des Nutzers, wie seine Lebensläufe und Anschreiben aussehen oder entstehen. Es gibt zwei Arten:
-  - **Schalter**, die `render.py` umsetzt und prüft: `profil`, `foto`, `positionen` (zusammengefasst oder einzeln), im Anschreiben `unterschrift`.
+  - **Schalter**, die `render.py` umsetzt und prüft: `profil`, `foto`, `positionen` (zusammengefasst oder einzeln), `ausfuellen` (Abschnitt 12), im Anschreiben `unterschrift`.
   - **Freie Vorlieben**: kurze Sätze wie „höchstens 2 Projekte“ oder „immer mit Anschreiben“. Die Skills lesen sie zu Beginn jedes Laufs und halten sich daran; `render.py` prüft sie nicht. Widerspricht eine den Regeln (etwa der Faktentreue) oder lässt sie sich nicht einhalten (etwa wegen der Seitenzahl), gelten die Regeln, und der Skill sagt es.
 - **Ort**: `daten/einstellungen.yaml`, Felder `schalter` und `vorlieben`. Eine Vorliebe gilt für die Person, also für alle Schwerpunkte, auch künftige. Verworfen wurden:
   - das Template, weil Profil und Foto Inhalt sind und mitgelieferte Templates zum System gehören;
@@ -187,6 +189,20 @@ Anlass: Ein Nutzer hatte gesagt, sein Lebenslauf solle kein Profil haben. Der En
 - **Entstehen**: Ist eine Korrektur nicht an eine Stelle gebunden, fragt der Skill einmal „Nur für diese Bewerbung oder ab jetzt immer?“. Ohne die Frage ginge der Wunsch wieder verloren. „Immer“ heißt personenweit, auf einen Schwerpunkt beschränkt nur, wenn der Nutzer es so sagt. Außerhalb eines Laufs pflegt `stammdaten-pflegen` die Vorlieben. `einrichten` fragt nicht eigens danach, denn Vorlieben zeigen sich erst am fertigen PDF.
 - **Folgen**: Nach einer Änderung rendert der Skill die betroffenen Standards neu und committet sie mit. Beim Zeigen eines Entwurfs nennt er die wirksamen Vorlieben. Bei der Freigabe schreibt er die wirksamen Schalter in die Bewerbung, damit spätere Vorlieben sie nicht verändern.
 - Die Regeln für alle Skills stehen in `regeln.md`, Abschnitt „Vorlieben“.
+
+## 12. Luft
+
+Anlass: Viele Lebensläufe enden deutlich vor dem Seitenende und wirken dann gedrängt mit leerem Rest. Gewünscht war mehr Abstand, wenn Platz ist, aber ohne die Seite um jeden Preis zu füllen.
+
+- **Schalter `ausfuellen`**, Vorgabe **an**, als Vorliebe oder pro Lebenslauf abschaltbar. Bestehende Bewerbungen bekamen bei der Migration auf Schema 3 `ausfuellen: false` (Abschnitt 8).
+- **Was wächst**: zuerst die Abstände zwischen Blöcken (Überschriften, Einträge, Listen, Profil, Kenntnisse) bis zum 1,5-Fachen, danach der Zeilenabstand bis 1,40. Mehr Abstand zwischen Blöcken fällt weniger auf als lockere Zeilen. Die Schrift wächst nie, damit alle Lebensläufe gleich groß gesetzt sind. Kopf und Ränder bleiben fest.
+- **Kein Zwang**: Die Grenzen sind fest in `render.py`. Bleibt bei voller Luft Platz, bleibt er frei. Bei weniger als 10 mm freiem Platz passiert nichts, und unten bleiben immer mindestens 10 mm frei. Die Seitenzahl ändert sich nie.
+- **Gemessen am echten PDF**: Der freie Platz ist der Abstand der untersten Textzeile der letzten Seite zum unteren Rand. `render.py` probiert die volle Luft, schätzt sonst aus zwei Messungen den passenden Wert und halbiert notfalls. Das kostet zwei bis vier zusätzliche Drucke und stimmt auch bei Seitenumbrüchen und Spalten. Bei `zwei-spalten` gilt ein Faktor für beide Spalten, die längere bestimmt ihn.
+- **Reihenfolge**: Seitenzahl, Füllwarnung („Seite 2 ist nur zu …“) und Kürzen beziehen sich auf den Stand ohne Luft. Ein halb leerer Lebenslauf soll gekürzt werden, statt aufgebläht. Verwaiste Wörter und das Aussehen beurteilt der Skill am fertigen PDF mit Luft.
+- **Fester Zeilenabstand**: über den Template-Parameter `zeilenabstand` (1,25–1,40), nicht über eine Vorliebe, denn der Zeilenabstand ist Aussehen. Mit Luft ist er der Startwert, ohne Luft gilt er genau.
+- **Sichtbarkeit**: Der Skill nennt beim Zeigen die Luft. Bleibt trotz voller Luft mehr als etwa ein Viertel der Seite frei, schlägt er einen weiteren Eintrag aus den Stammdaten vor, nur nach Ja.
+- **Einfrieren**: Bewerbungen schreiben bei der Freigabe nur den Schalter fest, nicht den Faktor. Ihr PDF ist ohnehin eingefroren, und neu berechnet ergibt derselbe Inhalt dieselbe Luft.
+- Nur der Lebenslauf. Das Anschreiben ist ein Brief mit festen Positionen und behält seinen Satz.
 
 ## Nicht Teil dieser Spezifikation
 

@@ -61,7 +61,7 @@ class Migrationen(unittest.TestCase):
         shutil.copytree(SCHEMAS / "v1", daten)
         (daten / "standard" / "devops" / "anschreiben.yaml").write_text(
             "schalter: {unterschrift: true}\nabsaetze: []\n", encoding="utf-8")   # Flussform, nur Vorgabe
-        _, aus = still(migrationen.migriere, daten)
+        aus = "\n".join(migrationen.migration_1_auf_2(daten))   # nur dieser Schritt, spätere fügen Schalter hinzu
         lies = lambda pfad: (daten / pfad).read_text(encoding="utf-8")  # noqa: E731
 
         # Standard: Schalter, die nur die Vorgabe wiederholen, fallen weg (samt leerem Block)
@@ -81,12 +81,42 @@ class Migrationen(unittest.TestCase):
         b2 = "bewerbungen/2026-04-01_muster_cloud-engineer"
         self.assertIn("schalter: {positionen: einzeln, profil: true, foto: true}\n", lies(f"{b2}/lebenslauf.yaml"))
 
-        # Ergebnis gültig, zweiter Lauf ändert nichts
+        # zweiter Lauf ändert nichts; nach allen Migrationen gültig
+        vorher = {p: p.read_text(encoding="utf-8") for p in daten.rglob("*.yaml")}
+        self.assertEqual(migrationen.migration_1_auf_2(daten), [])
+        self.assertEqual({p: p.read_text(encoding="utf-8") for p in daten.rglob("*.yaml")}, vorher)
+        still(migrationen.migriere, daten)
         code, aus = still(render.main, ["--daten", str(daten), "--pruefen",
                                         str(daten / b1), str(daten / b2), str(daten / "standard" / "devops")])
         self.assertEqual(code, 0, aus)
+
+    def test_migration_2_auf_3_luft(self):
+        daten = self.tmp / "daten"
+        shutil.copytree(SCHEMAS / "v2", daten)
+        standard_vorher = (daten / "standard" / "devops" / "lebenslauf.yaml").read_text(encoding="utf-8")
+        _, aus = still(migrationen.migriere, daten)
+        lies = lambda pfad: (daten / pfad).read_text(encoding="utf-8")  # noqa: E731
+
+        # Bewerbungen: ausfuellen: false dazu, in Block- wie in Flussform; Standards bleiben, wie sie sind
+        self.assertIn("  positionen: zusammengefasst\n  ausfuellen: false\nberufserfahrung:",
+                      lies("bewerbungen/2026-05-04_beispiel_devops-engineer/lebenslauf.yaml"))
+        self.assertIn("schalter: {profil: false, foto: true, positionen: einzeln, ausfuellen: false}\n",
+                      lies("bewerbungen/2026-06-10_muster_platform-engineer/lebenslauf.yaml"))
+        self.assertEqual(lies("standard/devops/lebenslauf.yaml"), standard_vorher)
+        self.assertIn("Standardlebensläufe bekommen Luft", aus)
+
+        # gültig, und die Bewerbungen haben wirklich keine Luft mehr
+        ordner = sorted((daten / "bewerbungen").glob("*"))
+        code, aus = still(render.main, ["--daten", str(daten), "--pruefen", *map(str, ordner)])
+        self.assertEqual(code, 0, aus)
+        b = render.Befunde()
+        sd = render.lade_stammdaten(daten / "stammdaten", b)
+        for o in ordner:
+            self.assertFalse(render.lebenslauf_schalter(render.pruefe_lebenslauf(sd, o, b), None)["ausfuellen"])
+
+        # zweiter Lauf ändert an den Bewerbungen nichts
         vorher = {p: p.read_text(encoding="utf-8") for p in daten.rglob("*.yaml")}
-        self.assertEqual(migrationen.migration_1_auf_2(daten), [])
+        migrationen.migration_2_auf_3(daten)
         self.assertEqual({p: p.read_text(encoding="utf-8") for p in daten.rglob("*.yaml")}, vorher)
 
     def test_migration_1_auf_2_behaelt_abweichungen(self):

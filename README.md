@@ -89,7 +89,7 @@ Du erzählst frei, er ordnet zu und fragt nur nach, was für Faktentreue und Pfl
 
 > Mach mir ein Template mit Seitenleiste in Dunkelgrün. · Die Überschriften lieber mit Balken. · Nimm kopfband als Standard.
 
-Ein **Template** ist ein Grundlayout (`klassisch`, `zwei-spalten`, `kopfband`) plus Farbe, Schrift, Fotoform und -position, Stil der Überschriften und Reihenfolge der Abschnitte. Zu jedem Grundlayout gehört ein passendes Anschreiben. Der Skill zeigt dir eine Vorschau mit all deinen Standardlebensläufen und -anschreiben, bevor er etwas speichert. Eigene Templates liegen in `daten/templates/`.
+Ein **Template** ist ein Grundlayout (`klassisch`, `zwei-spalten`, `kopfband`) plus Farbe, Schrift, Fotoform und -position, Stil der Überschriften, Reihenfolge der Abschnitte und auf Wunsch ein fester Zeilenabstand. Bleibt auf der letzten Seite Platz, bekommt der Lebenslauf von selbst etwas **Luft**: mehr Abstand zwischen den Blöcken und Zeilen, in festen Grenzen und ohne neue Seite. Abschalten geht als Vorliebe („nie auffüllen“). Zu jedem Grundlayout gehört ein passendes Anschreiben. Der Skill zeigt dir eine Vorschau mit all deinen Standardlebensläufen und -anschreiben, bevor er etwas speichert. Eigene Templates liegen in `daten/templates/`.
 
 ## Was wo liegt
 

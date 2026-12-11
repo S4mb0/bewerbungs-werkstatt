@@ -76,6 +76,10 @@ _Avoid_: Layout, Basis-Template
 Die persönlichen Vorgaben in `daten/einstellungen.yaml`: das Standard-Template und die Vorlieben.
 _Avoid_: Konfiguration, Config
 
+**Luft**:
+Zusätzlicher Abstand im Lebenslauf, wenn auf der letzten Seite Platz bleibt: erst zwischen den Blöcken, dann zwischen den Zeilen, in festen Grenzen und ohne die Seitenzahl zu ändern. Schalter `ausfuellen`.
+_Avoid_: Auffüllen, Padding, Streckung
+
 **Vorliebe**:
 Eine dauerhafte Wahl des Nutzers, wie seine Lebensläufe und Anschreiben aussehen oder entstehen: ein Schalter (Profil, Foto, Positionen, Unterschrift) oder ein freier Satz („höchstens 2 Projekte“). Steht in den Einstellungen und gilt für alle Schwerpunkte; ein Standardlebenslauf kann für seinen Schwerpunkt bewusst abweichen.
 _Avoid_: Präferenz, Memory, Setting

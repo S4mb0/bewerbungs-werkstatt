@@ -1,6 +1,6 @@
 ---
 name: template-pflegen
-description: Legt Templates für den Lebenslauf an, ändert sie (Farbe, Schrift, Foto, Überschriften, Reihenfolge), markiert sie als veraltet und stellt das Standard-Template ein. Verwenden, wenn der Nutzer ein neues Aussehen für den Lebenslauf will, ein Template anpassen oder ein anderes Template als Standard möchte.
+description: Legt Templates für den Lebenslauf an, ändert sie (Farbe, Schrift, Foto, Überschriften, Reihenfolge, Zeilenabstand), markiert sie als veraltet und stellt das Standard-Template ein. Verwenden, wenn der Nutzer ein neues Aussehen für den Lebenslauf will, ein Template anpassen oder ein anderes Template als Standard möchte.
 ---
 
 # Template pflegen
@@ -38,10 +38,13 @@ foto:
   position: rechts | links  # nur, was das Grundlayout in foto_positionen erlaubt
 ueberschriften: linie | balken | fett
 reihenfolge: [berufserfahrung, ausbildung, kenntnisse, projekte]   # jeder Abschnitt genau einmal
+zeilenabstand: 1.35         # optional, 1.25 bis 1.40, nur Lebenslauf; ohne Angabe 1.28
 veraltet: true              # nur bei D
 ```
 
-Was ein Template nicht setzt: Schriftgröße, Zeilenhöhe und Ränder. Die liegen im Grundlayout, und ihre Untergrenzen stehen in `SPEC.md`. Wünscht sich der Nutzer so etwas oder ein ganz neues Layout, ist das eine Änderung am Grundlayout und läuft als eigene Aufgabe über Branch und PR. Sag das und mach hier nicht weiter.
+**Zeilenabstand**: Mit `ausfuellen` (Vorgabe: an, siehe `regeln.md`, „Vorlieben“) ist er der Startwert, und die Luft legt höchstens bis 1,40 drauf. Will der Nutzer genau diesen Abstand, schaltet er zusätzlich das Auffüllen ab (Vorliebe `ausfuellen: false`). Ein größerer Abstand kann einen Standardlebenslauf auf eine Seite mehr schieben: Das zeigt die Vorschau, gekürzt wird hier nicht.
+
+Was ein Template nicht setzt: Schriftgröße, Ränder und den Zeilenabstand außerhalb von 1,25 bis 1,40. Die liegen im Grundlayout, und ihre Untergrenzen stehen in `SPEC.md`. Wünscht sich der Nutzer so etwas oder ein ganz neues Layout, ist das eine Änderung am Grundlayout und läuft als eigene Aufgabe über Branch und PR. Sag das und mach hier nicht weiter.
 
 Bei Grundlayouts mit `weisser_text_auf_farbe: true` (z. B. `kopfband`) muss die Farbe dunkel genug für weißen Text sein. `render.py --pruefen` lehnt zu helle Farben ab.
 
@@ -78,7 +81,7 @@ Fertig, wenn alle Zeilen `VORSCHAU …` „in Ordnung“ sagen und du die PDFs g
 Eine Nachricht:
 
 - ein Vorschau-PDF als Datei, am besten das des Schwerpunkts, den der Nutzer am häufigsten verwendet (im Zweifel das mit den meisten Bewerbungen unter `daten/bewerbungen/`)
-- je Standardlebenslauf: Seitenzahl und Warnungen (Füllwarnung, `WARNUNG  Spalte …`, `HINWEIS  Spalte …`)
+- je Standardlebenslauf: Seitenzahl, Luft (Zeile `LUFT`) und Warnungen (Füllwarnung, `WARNUNG  Spalte …`, `HINWEIS  Spalte …`)
 - was dir beim Ansehen aufgefallen ist
 
 Warnungen blockieren das Speichern nicht. Sie sagen, wo ein Lebenslauf mit diesem Template später gekürzt werden müsste.

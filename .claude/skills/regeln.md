@@ -103,6 +103,7 @@ schalter:                # alle optional
   profil: false          # Profiltext im Kopf (Vorgabe: true)
   foto: false            # Foto (Vorgabe: true)
   positionen: einzeln    # oder zusammengefasst (Vorgabe)
+  ausfuellen: false      # Luft auf der letzten Seite (Vorgabe: true), siehe unten
   unterschrift: false    # Unterschrift im Anschreiben (Vorgabe: true)
 vorlieben:               # freie Vorlieben; render.py prüft sie nicht
   - höchstens 2 Projekte
@@ -110,6 +111,7 @@ vorlieben:               # freie Vorlieben; render.py prüft sie nicht
 ```
 
 - **Rangfolge** je Schalter: `schalter` in `lebenslauf.yaml` bzw. `anschreiben.yaml` > `schalter` in den Einstellungen > Vorgabe. Ein Standardlebenslauf setzt einen Schalter deshalb nur, wenn sein Schwerpunkt bewusst von den Vorlieben abweicht. Beim Rendern steht die wirksame Wahl in der Zeile `SCHALTER`.
+- **Luft** (`ausfuellen`, nur Lebenslauf): Bleibt unten auf der letzten Seite Platz, vergrößert `render.py` erst die Blockabstände (bis 1,5-fach), dann den Zeilenabstand (bis 1,40). Die Seitenzahl ändert sich nie, die Seite muss nicht voll werden, und bei weniger als 10 mm freiem Platz passiert nichts. Das Ergebnis steht in der Zeile `LUFT`. Seitenzahl und Füllwarnung beurteilt `render.py` vor der Luft, verwaiste Wörter und das Aussehen beurteilst du am fertigen PDF mit Luft. Einen festen Zeilenabstand gibt es nur im Template (`zeilenabstand`, über `template-pflegen`).
 - Ein ausgeschaltetes **Profil** bleibt als Feld `profil:` im Lebenslauf stehen. Es wird nur nicht gezeigt und zählt nicht für `fett`. Der Profiltext in `profil.yaml` bleibt Pflicht, denn das Anschreiben darf ihn zitieren.
 - **Freie Vorlieben** liest jeder Skill zu Beginn des Laufs und hält sich daran. Widerspricht eine diesen Regeln (etwa der Faktentreue) oder lässt sie sich nicht einhalten (etwa weil der Lebenslauf sonst zu lang wird), gelten die Regeln, und du sagst es dem Nutzer. Eine Vorliebe nur für einen Schwerpunkt nennt ihn im Satz („bei devops: …“).
 - **Erkennen**: Korrigiert der Nutzer etwas, das nicht an diese Stelle, Firma oder Anzeige gebunden ist (ein Abschnitt, ein Schalter, Umfang, Stil, ob es ein Anschreiben gibt), fragst du einmal: „Nur für diese Bewerbung oder ab jetzt immer?“ Inhaltliche Korrekturen zu einer Anzeige (dieses Projekt raus, jene Tätigkeit nach vorn) lösen die Frage nicht aus. Sagt der Nutzer von sich aus „immer“, „nie“ oder „ab jetzt“, fragst du nicht.
@@ -132,7 +134,7 @@ Sag dem Nutzer danach in einem Satz, dass die venv neu angelegt wurde. Scheitert
 
 Fehlt `daten/stammdaten/`, ist noch nichts eingerichtet: Verweise auf den Skill `einrichten`.
 
-Meldet `render.py` „zuerst migrieren“, ist das System neuer als die Daten. Sag dem Nutzer in einem Satz, dass `python einrichten.py --migrieren` die Daten umstellt und vorher eine Sicherung anlegt, und führ es nach seinem OK aus. Meldet es „System aktualisieren“, ist es umgekehrt: `python einrichten.py --aktualisieren`, ebenfalls nach OK. Fehlen Python-Pakete oder die `.venv`, hilft `python einrichten.py`.
+Meldet `render.py` „zuerst migrieren“, ist das System neuer als die Daten. Sag dem Nutzer in einem Satz, dass `python einrichten.py --migrieren` die Daten umstellt und vorher eine Sicherung anlegt, und führ es nach seinem OK aus. Nennt die Migration Standardlebensläufe, die neu gerendert werden sollen (etwa „Standardlebensläufe bekommen Luft“), renderst du sie danach (`python render.py daten/standard/<schwerpunkt>`), zeigst ein PDF mit einem Satz zum Unterschied und committest nach OK: `Standardlebensläufe neu gerendert (<Grund>)`. Meldet es „System aktualisieren“, ist es umgekehrt: `python einrichten.py --aktualisieren`, ebenfalls nach OK. Fehlen Python-Pakete oder die `.venv`, hilft `python einrichten.py`.
 
 ### Update-Prüfung
 

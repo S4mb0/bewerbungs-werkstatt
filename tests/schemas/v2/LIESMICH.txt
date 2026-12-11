@@ -1,0 +1,2 @@
+# Daten im Schema 2 (vor der Luft: ohne Schalter ausfuellen), für den Migrationstest.
+# Nicht ändern: Diese Dateien stehen für den alten Stand.

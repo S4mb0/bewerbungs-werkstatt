@@ -219,7 +219,7 @@ class KaputteDaten(unittest.TestCase):
         self.eigene_schalter("lebenslauf.yaml", "profil: true, positionen: zusammengefasst")
         sd, g, ll = self.lade()
         self.assertEqual(render.lebenslauf_schalter(ll, g),
-                         {"profil": True, "foto": True, "positionen": "zusammengefasst"})
+                         {"profil": True, "foto": True, "positionen": "zusammengefasst", "ausfuellen": True})
         self.assertIsNotNone(render.baue_kontext(sd, ll, g)["profil"])
 
     def test_einstellungen_gelten_wo_der_lebenslauf_nichts_sagt(self):
@@ -422,6 +422,69 @@ class Rendern(unittest.TestCase):
                 if schalter == "einzeln":
                     self.assertIn("Werkstudent Softwareentwicklung", text)
 
+    # ---------------------------------------------------------------- Luft
+
+    def render_luft(self, tmp: str, schalter: str = "") -> tuple[str, str, float]:
+        """Rendert den Beispiel-Lebenslauf (ohne Anschreiben); gibt Ausgabe, HTML und freien Platz unten zurück."""
+        ordner = Path(tmp) / "lebenslauf"
+        ordner.mkdir(exist_ok=True)
+        text = (BEISPIEL / "standard" / "devops" / "lebenslauf.yaml").read_text(encoding="utf-8")
+        if schalter:
+            text = text.replace("\nberufserfahrung:", f"\nschalter: {{{schalter}}}\nberufserfahrung:")
+        (ordner / "lebenslauf.yaml").write_text(text, encoding="utf-8")
+        aus = io.StringIO()
+        with contextlib.redirect_stdout(aus):
+            code = render.main(["--daten", str(BEISPIEL), "--html", str(ordner)])
+        self.assertEqual(code, 0, aus.getvalue())
+        self.assertEqual(len(render.PdfReader(ordner / "lebenslauf.pdf").pages), 1)
+        return (aus.getvalue(), (ordner / "lebenslauf.html").read_text(encoding="utf-8"),
+                render.freier_platz_mm(ordner / "lebenslauf.pdf"))
+
+    def test_luft_bis_zu_den_grenzen(self):
+        # Das Beispiel ist kurz: Beide Grenzen greifen, und unten bleibt trotzdem viel frei (kein Zwang zur vollen Seite)
+        with tempfile.TemporaryDirectory(prefix="render-test-") as tmp:
+            _, html_ohne, frei_ohne = self.render_luft(tmp, "ausfuellen: false")
+            aus, html, frei = self.render_luft(tmp)
+        self.assertIn("--luft: 1.0;", html_ohne)
+        self.assertIn("line-height: 1.28;", html_ohne)
+        self.assertIn("LUFT     Abstände +50 %, Zeilenabstand 1,40", aus)
+        self.assertIn("--luft: 1.5;", html)
+        self.assertIn("line-height: 1.4;", html)
+        self.assertLess(frei, frei_ohne - 10)
+        self.assertGreater(frei, render.LUFT_FREI_MM)
+
+    def test_luft_haelt_den_rest_frei(self):
+        # Verlangt mehr freien Rest, als bei voller Luft bleibt: Die Suche muss zwischen den Grenzen landen
+        alt = render.LUFT_FREI_MM
+        with tempfile.TemporaryDirectory(prefix="render-test-") as tmp:
+            _, _, frei_voll = self.render_luft(tmp)
+            _, _, frei_ohne = self.render_luft(tmp, "ausfuellen: false")
+            try:
+                render.LUFT_FREI_MM = (frei_voll + frei_ohne) / 2
+                aus, _, frei = self.render_luft(tmp)
+            finally:
+                render.LUFT_FREI_MM = alt
+        self.assertGreaterEqual(frei, (frei_voll + frei_ohne) / 2)
+        self.assertLess(frei, frei_ohne)
+        self.assertNotIn("Zeilenabstand 1,40", aus)
+
+    def test_keine_luft_bei_wenig_platz(self):
+        alt = render.LUFT_FREI_MM
+        with tempfile.TemporaryDirectory(prefix="render-test-") as tmp:
+            try:
+                render.LUFT_FREI_MM = 500
+                aus, html, _ = self.render_luft(tmp)
+            finally:
+                render.LUFT_FREI_MM = alt
+        self.assertIn("LUFT     keine (unten nur", aus)
+        self.assertIn("--luft: 1.0;", html)
+
+    def test_luft_werte(self):
+        self.assertEqual(render.luft_werte(0, 1.28), (1.0, 1.28))
+        self.assertEqual(render.luft_werte(0.5, 1.28), (render.LUFT_MAX, 1.28))           # erst die Blockabstände
+        self.assertAlmostEqual(render.luft_werte(1, 1.28)[1], render.ZEILENABSTAND_MAX)   # dann der Zeilenabstand
+        self.assertEqual(render.luft_werte(1, 1.40), (render.LUFT_MAX, 1.40))
+
     def test_anschreiben_pdf(self):
         with tempfile.TemporaryDirectory(prefix="render-test-") as tmp:
             ordner = Path(tmp) / "bewerbung"
@@ -517,6 +580,13 @@ class Templates(unittest.TestCase):
     def test_unbekanntes_grundlayout(self):
         self.variante("x", {"grundlayout: klassisch": "grundlayout: gibtsnicht"})
         self.erwarte_fehler("unbekanntes Grundlayout 'gibtsnicht'")
+
+    def test_zeilenabstand_im_template(self):
+        self.variante("luftig", {"reihenfolge:": "zeilenabstand: 1.35\nreihenfolge:"})
+        code, aus = self.lauf("--pruefen")
+        self.assertEqual(code, 0, aus)
+        self.variante("x", {"reihenfolge:": "zeilenabstand: 1.6\nreihenfolge:"})
+        self.erwarte_fehler("zeilenabstand: erwartet eine Zahl von 1.25 bis 1.4, gefunden: 1.6")
 
     def test_ungueltige_farbe(self):
         self.variante("x", {'farbe: "#1f4e79"': "farbe: blau"})
