@@ -1,0 +1,47 @@
+# BEISPIEL-Lebenslauf (Schwerpunkt devops) auf Basis von beispiel/stammdaten.
+# Aufruf: python render.py --daten beispiel beispiel/standard/devops
+#
+# Jede Aussage: {quelle: <ID>, text, umformuliert}
+#   - ohne text: Kernaussage aus den Stammdaten
+#   - text ohne umformuliert: muss Kernaussage oder freigegebene Formulierung sein
+#   - umformuliert: true: eigener Text, nur mit Fakten aus der Quelle
+#
+# Schalter (optional): schalter: {profil: true|false, foto: true|false, positionen: zusammengefasst|einzeln}
+#   Je Schalter gilt: hier > Vorlieben in einstellungen.yaml > Vorgabe (alles an, zusammengefasst).
+#   Ein Standardlebenslauf setzt einen Schalter nur, wenn sein Schwerpunkt bewusst von den Vorlieben abweicht.
+schwerpunkt: devops
+untertitel: DevOps Engineer · Cloud & Infrastruktur · Softwareentwicklung
+profil:
+  quelle: profil-devops
+template: klassisch
+schalter:
+  profil: true
+  foto: true
+  positionen: zusammengefasst
+berufserfahrung:
+  - arbeitgeber: beispiel-technik
+    taetigkeiten:
+      - {quelle: taet-k8s-betrieb, text: "Verantwortlich für den Betrieb von Microservices auf **Kubernetes**"}
+      - {quelle: taet-pipelines}
+      - {quelle: taet-terraform}
+      - {quelle: taet-monitoring, text: "Monitoring, Logging und Fehleranalyse verteilter Systeme mit **Prometheus und Grafana**", umformuliert: true}
+      - {quelle: taet-lasttests}
+      - {quelle: taet-java-dienste}
+  - arbeitgeber: muster-systemhaus
+    taetigkeiten:
+      - {quelle: taet-server-betrieb}
+      - {quelle: taet-migrationen}
+      - {quelle: taet-skripte}
+kenntnisse:
+  - skill-kubernetes
+  - skill-terraform
+  - skill-monitoring
+  - skill-gitlab-ci
+  - skill-linux
+  - skill-bash
+  - skill-python
+  - skill-java
+  - skill-scrum
+projekte:
+  - {quelle: proj-deploy-tool}
+  - {quelle: proj-hausautomation}

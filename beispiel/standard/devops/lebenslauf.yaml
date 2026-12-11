@@ -6,7 +6,8 @@
 #   - text ohne umformuliert: muss Kernaussage oder freigegebene Formulierung sein
 #   - umformuliert: true: eigener Text, nur mit Fakten aus der Quelle
 #
-# Schalter (optional): schalter: {profil: true|false, foto: true|false, positionen: zusammengefasst|einzeln}
+# Schalter (optional): schalter: {profil: true|false, foto: true|false, positionen: zusammengefasst|einzeln,
+#   ausfuellen: true|false}   (ausfuellen: Luft, wenn auf der letzten Seite Platz bleibt)
 #   Je Schalter gilt: hier > Vorlieben in einstellungen.yaml > Vorgabe (alles an, zusammengefasst).
 #   Ein Standardlebenslauf setzt einen Schalter nur, wenn sein Schwerpunkt bewusst von den Vorlieben abweicht.
 schwerpunkt: devops

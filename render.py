@@ -32,6 +32,10 @@ Schalter (profil, foto, positionen; im Anschreiben unterschrift) gelten pro Scha
 `schalter` in lebenslauf.yaml bzw. anschreiben.yaml > `schalter` in daten/einstellungen.yaml (Vorlieben) > Vorgabe
 (alles an, Positionen zusammengefasst). Beim Rendern steht die wirksame Wahl in der Zeile SCHALTER.
 
+Luft (Schalter ausfuellen, Vorgabe an): Bleibt unten auf der letzten Seite Platz, vergrößert render.py erst die
+Blockabstände (bis 1,5-fach), dann den Zeilenabstand (bis 1,40), ohne die Seitenzahl zu ändern und ohne die Seite
+zwanghaft zu füllen. Das Ergebnis steht in der Zeile LUFT. Nur für den Lebenslauf, nicht für das Anschreiben.
+
 Exit-Codes: 0 = in Ordnung, 1 = Prüfung fehlgeschlagen, 2 = PDF-Erzeugung oder PDF-Prüfung fehlgeschlagen.
 """
 
@@ -81,6 +85,13 @@ def eigene_templates() -> Path:
     return DATEN / "templates"
 STANDARD_TEMPLATE = "klassisch"                      # gilt, wenn weder Lebenslauf noch Einstellungen eins nennen
 MAX_SEITEN = 2
+# Luft (Auffüllen der letzten Seite, nur Lebenslauf)
+ZEILENABSTAND_GRUND = 1.28   # Zeilenabstand der Grundlayouts, wenn das Template keinen setzt
+ZEILENABSTAND_MAX = 1.40     # höchstens so viel Zeilenabstand durch Luft (und im Template)
+LUFT_MAX = 1.5               # Blockabstände höchstens so viel mal größer
+LUFT_FREI_MM = 10.0          # bleibt unten weniger frei, gibt es keine Luft; so viel bleibt mindestens frei
+LUFT_SCHRITTE = 5            # Halbierungsschritte der Suche (je ein PDF-Druck)
+RAND_UNTEN_MM = 9            # unterer Seitenrand aller Lebenslauf-Grundlayouts
 
 CHROME_KANDIDATEN = umgebung.chrome_kandidaten()
 
@@ -198,6 +209,7 @@ LEBENSLAUF = {
         "profil": ("bool", False),   # false: Profil ausblenden, das Feld 'profil' bleibt stehen
         "foto": ("bool", False),
         "positionen": (("enum", {"zusammengefasst", "einzeln"}), False),
+        "ausfuellen": ("bool", False),   # false: keine Luft, Abstände wie im Template
     }), False),
     "berufserfahrung": (("liste", {
         "arbeitgeber": ("id", True), "taetigkeiten": (("liste", AUSSAGE), False),
@@ -240,6 +252,7 @@ TEMPLATE_SCHEMA = {
     }), True),
     "ueberschriften": (("enum", {"linie", "balken", "fett"}), True),
     "reihenfolge": (("enum-liste", set(ABSCHNITTE)), True),
+    "zeilenabstand": (("bereich", (1.25, 1.40)), False),   # Lebenslauf; ohne Angabe ZEILENABSTAND_GRUND
     "veraltet": ("bool", False),
 }
 GRUNDLAYOUT_SCHEMA = {
@@ -264,13 +277,14 @@ EINSTELLUNGEN_SCHEMA = {
     "schalter": (("objekt", {
         "profil": ("bool", False), "foto": ("bool", False),
         "positionen": (("enum", {"zusammengefasst", "einzeln"}), False),
+        "ausfuellen": ("bool", False),
         "unterschrift": ("bool", False),
     }), False),
     # … und freie Vorlieben, die die Skills beachten; render.py prüft sie nicht
     "vorlieben": ("strliste", False),
 }
 # Gilt, wenn weder Lebenslauf bzw. Anschreiben noch Einstellungen einen Schalter setzen
-SCHALTER_VORGABE = {"profil": True, "foto": True, "positionen": "zusammengefasst"}
+SCHALTER_VORGABE = {"profil": True, "foto": True, "positionen": "zusammengefasst", "ausfuellen": True}
 ANSCHREIBEN_SCHALTER_VORGABE = {"unterschrift": True}
 FARB_MUSTER = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -309,6 +323,11 @@ def pruefe_wert(wert, typ, ort: str, b: Befunde) -> None:
                 pruefe_wert(x, ("enum", inhalt), f"{ort}[{i}]", b)
             if len(set(map(str, wert))) != len(wert):
                 b.fehler_(ort, "enthält einen Wert doppelt")
+            return
+        if art == "bereich":
+            unten, oben = inhalt
+            if not isinstance(wert, (int, float)) or isinstance(wert, bool) or not unten <= wert <= oben:
+                b.fehler_(ort, f"erwartet eine Zahl von {unten} bis {oben}, gefunden: {kurz(wert)}")
             return
         if art == "enum":
             if wert not in inhalt:
@@ -783,6 +802,8 @@ def baue_stil(g: Gestaltung, name: str) -> tuple[str, dict]:
         },
         "foto": dict(t["foto"]),
         "ueberschriften": t["ueberschriften"],
+        "zeilenabstand": t.get("zeilenabstand") or ZEILENABSTAND_GRUND,   # nur Lebenslauf
+        "luft": 1.0,   # Faktor für die Blockabstände im Lebenslauf, siehe fuelle_auf
         "reihenfolge": list(t["reihenfolge"]),
         "spalten": {s: [a for a in t["reihenfolge"] if a in abschnitte]
                     for s, abschnitte in g.grundlayouts[t["grundlayout"]]["spalten"].items()},
@@ -1327,6 +1348,80 @@ def pruefe_spalten(hoehen: dict[str, float]) -> None:
             print(f"HINWEIS  Spalte '{name}' ist {hoehe - haupt:.0f} mm länger als die Hauptspalte (wirkt unausgewogen)")
 
 
+def freier_platz_mm(pdf: Path) -> float:
+    """Freier Platz unter der untersten Textzeile der letzten Seite bis zum unteren Seitenrand, in mm."""
+    unten = []
+
+    def besucher(text, cm, tm, _schrift, groesse):
+        if text.strip():
+            y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]                 # Grundlinie in pt, von unten gemessen
+            unten.append(y - 0.25 * (groesse or 0) * abs(cm[3]))      # abzüglich Unterlänge
+
+    PdfReader(pdf).pages[-1].extract_text(visitor_text=besucher)
+    return min(unten) * 25.4 / 72 - RAND_UNTEN_MM if unten else 0.0
+
+
+def luft_werte(t: float, zeilenabstand: float) -> tuple[float, float]:
+    """t von 0 bis 1: bis 0,5 wachsen die Blockabstände bis LUFT_MAX, danach der Zeilenabstand bis ZEILENABSTAND_MAX."""
+    if t <= 0.5:
+        return 1 + (LUFT_MAX - 1) * t / 0.5, zeilenabstand
+    return LUFT_MAX, zeilenabstand + (max(zeilenabstand, ZEILENABSTAND_MAX) - zeilenabstand) * (t - 0.5) / 0.5
+
+
+def fuelle_auf(kontext: dict, grundlayout: str, stil: dict, pdf: Path) -> str | None:
+    """Gibt dem Lebenslauf in pdf Luft, solange die Seitenzahl bleibt und unten LUFT_FREI_MM frei bleiben.
+
+    Gesucht wird am echten PDF (Halbierung, je ein Druck), damit Seitenumbrüche und Spalten stimmen. Die Seite muss
+    nicht voll werden: Sind die Grenzen erreicht, bleibt der Rest frei. Ersetzt pdf und gibt das HTML zurück,
+    ohne Luft None.
+    """
+    seiten = len(PdfReader(pdf).pages)
+    frei = freier_platz_mm(pdf)
+    if frei < LUFT_FREI_MM:
+        print(f"LUFT     keine (unten nur {frei:.0f} mm frei)")
+        return None
+    z0 = stil["zeilenabstand"]
+    hoch = 1.0 if z0 < ZEILENABSTAND_MAX else 0.5   # Zeilenabstand schon an der Grenze: nur Blockabstände
+    with tempfile.TemporaryDirectory(prefix="lebenslauf-luft-") as tmp:
+        def versuch(t: float):
+            luft, zeilenabstand = luft_werte(t, z0)
+            html = rendere_html(kontext, grundlayout, {**stil, "luft": round(luft, 3),
+                                                       "zeilenabstand": round(zeilenabstand, 3)})
+            ziel = Path(tmp) / f"luft-{t:.5f}.pdf"
+            drucke_pdf(html, ziel)
+            gleich = len(PdfReader(ziel).pages) == seiten
+            rest = freier_platz_mm(ziel) if gleich else None
+            return gleich and rest >= LUFT_FREI_MM, html, ziel, luft, zeilenabstand, rest
+
+        bestes = versuch(hoch)
+        if not bestes[0]:
+            ergebnis, unten, oben = bestes, 0.0, hoch
+            bestes = None
+            if ergebnis[5] is not None and frei > ergebnis[5]:
+                # gleiche Seitenzahl, nur zu wenig Rest: Der Platz schrumpft fast linear, also direkt schätzen
+                schaetzung = 0.98 * hoch * (frei - LUFT_FREI_MM) / (frei - ergebnis[5])
+                ergebnis = versuch(schaetzung)
+                if ergebnis[0]:
+                    bestes, unten = ergebnis, schaetzung
+                else:
+                    oben = schaetzung
+            for _ in range(LUFT_SCHRITTE if bestes is None else 0):   # sonst halbieren
+                ergebnis = versuch((unten + oben) / 2)
+                if ergebnis[0]:
+                    bestes, unten = ergebnis, (unten + oben) / 2
+                else:
+                    oben = (unten + oben) / 2
+        if bestes is None:
+            print("LUFT     keine (schon mit wenig mehr Abstand wäre unten zu wenig frei)")
+            return None
+        _, html, ziel, luft, zeilenabstand, _ = bestes
+        shutil.copyfile(ziel, pdf)
+    rest = freier_platz_mm(pdf)
+    print(f"LUFT     Abstände +{(luft - 1) * 100:.0f} %, Zeilenabstand {zeilenabstand:.2f}".replace(".", ",")
+          + f" (unten noch {rest:.0f} mm frei)")
+    return html
+
+
 def pruefe_pdf(pdf: Path, name: str, max_seiten: int = MAX_SEITEN) -> bool:
     """Seitenzahl und Textextrahierbarkeit (ATS). Gibt False bei Fehlern zurück."""
     reader = PdfReader(pdf)
@@ -1454,14 +1549,18 @@ def main(argv: list[str] | None = None) -> int:
 def rendere_lebenslauf(sd: Stammdaten, g: Gestaltung, ll: dict, template: str, ziel: Path, mit_html: bool) -> bool:
     """Rendert ll mit dem Template nach ziel/lebenslauf.pdf und prüft das PDF. False bei Fehlern."""
     grundlayout, stil = baue_stil(g, template)
+    schalter = lebenslauf_schalter(ll, g)
     print(f"TEMPLATE {template} (Grundlayout {grundlayout})")
-    print(f"SCHALTER {schalter_zeile(lebenslauf_schalter(ll, g))}")
-    html = rendere_html(baue_kontext(sd, ll, g), grundlayout, stil)
-    if mit_html:
-        (ziel / "lebenslauf.html").write_text(html, encoding="utf-8")
+    print(f"SCHALTER {schalter_zeile(schalter)}")
+    kontext = baue_kontext(sd, ll, g)
+    html = rendere_html(kontext, grundlayout, stil)
     pdf = ziel / "lebenslauf.pdf"
     drucke_pdf(html, pdf)
-    ok = pruefe_pdf(pdf, sd.person["name"])
+    ok = pruefe_pdf(pdf, sd.person["name"])   # Seitenzahl und Füllung ohne Luft
+    if ok and schalter["ausfuellen"]:
+        html = fuelle_auf(kontext, grundlayout, stil, pdf) or html
+    if mit_html:
+        (ziel / "lebenslauf.html").write_text(html, encoding="utf-8")
     pruefe_spalten(miss_spalten(html))
     return ok
 

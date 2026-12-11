@@ -122,7 +122,7 @@ Fragt der Nutzer, welche Vorlieben gelten, zeig in einer Nachricht:
 
 ### 2. Ändern oder entfernen
 
-1. Ordne zu: Schalter (`profil`, `foto`, `positionen`, `unterschrift`) oder freier Satz unter `vorlieben`. Personenweit, außer der Nutzer nennt ausdrücklich einen Schwerpunkt.
+1. Ordne zu: Schalter (`profil`, `foto`, `positionen`, `ausfuellen`, `unterschrift`) oder freier Satz unter `vorlieben`. Ein fester Zeilenabstand ist kein Schalter, sondern gehört ins Template (`template-pflegen`). Personenweit, außer der Nutzer nennt ausdrücklich einen Schwerpunkt.
 2. Zeig den Diff an `daten/einstellungen.yaml` (bzw. am Standard) und nenn die Standardlebensläufe, die sich dadurch ändern. Setzt ein Standard denselben Schalter anders, frag, ob diese Abweichung bleibt.
 3. Nach OK schreiben, `python render.py --pruefen`, betroffene Standards neu rendern (`python render.py daten/standard/<schwerpunkt>`), PDFs mit dem Read-Tool ansehen, dem Nutzer zeigen.
 4. Commit im Daten-Repo: `Vorlieben: <was> (<alle Schwerpunkte | schwerpunkt>)`, mit den neu gerenderten Standards.

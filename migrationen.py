@@ -138,14 +138,14 @@ def ohne_vorgabe_schalter(pfad: Path, vorgabe: dict[str, str]) -> list[str]:
     return weg
 
 
-def mit_allen_schaltern(pfad: Path, vorgabe: dict[str, str], vor: str) -> list[str]:
+def mit_allen_schaltern(pfad: Path, vorgabe: dict[str, str], vor: str, schema: int = 2) -> list[str]:
     """Trägt fehlende Schalter mit dem Vorgabewert ein (ohne Block: neuer Block vor der Zeile, die mit vor beginnt).
     Gibt die eingetragenen Schlüssel zurück."""
     zeilen = pfad.read_text(encoding="utf-8").splitlines(keepends=True)
     block = _schalter_block(zeilen)
     if block is None:
         fehlt = dict(vorgabe)
-        neu = ["schalter:  # bei der Migration auf Schema 2 festgeschrieben\n"] + \
+        neu = [f"schalter:  # bei der Migration auf Schema {schema} festgeschrieben\n"] + \
               [f"  {k}: {v}\n" for k, v in fehlt.items()]
         i = next((i for i, z in enumerate(zeilen) if z.startswith(vor)), len(zeilen))
         if i == len(zeilen) and zeilen and not zeilen[-1].endswith("\n"):
@@ -189,10 +189,28 @@ def migration_1_auf_2(daten: Path) -> list[str]:
     return erledigt
 
 
+def migration_2_auf_3(daten: Path) -> list[str]:
+    """Luft: Der neue Schalter ausfuellen ist standardmäßig an.
+
+    - Bewerbungen bekommen ausfuellen: false, damit sie beim Neu-Rendern so aussehen wie versendet.
+    - Standardlebensläufe bekommen nichts, sie sollen Luft bekommen. Ihre PDFs rendert der Skill danach neu.
+    """
+    erledigt = []
+    for ordner in sorted(p for p in (daten / "bewerbungen").glob("*") if p.is_dir()):
+        pfad = ordner / "lebenslauf.yaml"
+        if pfad.exists() and mit_allen_schaltern(pfad, {"ausfuellen": "false"}, "berufserfahrung:", schema=3):
+            erledigt.append(f"bewerbungen/{ordner.name}/lebenslauf.yaml: ausfuellen: false festgeschrieben")
+    if any((daten / "standard").glob("*/lebenslauf.yaml")):
+        erledigt.append("Standardlebensläufe bekommen Luft: neu rendern (render.py daten/standard/<schwerpunkt>) "
+                        "und committen")
+    return erledigt
+
+
 # Version N -> Funktion, die von N nach N+1 migriert
 MIGRATIONEN: dict[int, Callable[[Path], list[str]]] = {
     0: migration_0_auf_1,
     1: migration_1_auf_2,
+    2: migration_2_auf_3,
 }
 SCHEMAVERSION = len(MIGRATIONEN)
 
